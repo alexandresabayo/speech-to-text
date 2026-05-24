@@ -2,6 +2,10 @@ FROM python:3.10-slim
 
 WORKDIR /app
 
+# Set environment variables for audio and model directories
+ENV AUDIO_DIR=/audio
+ENV HF_HOME=/root/.cache/huggingface
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

@@ -8,6 +8,8 @@ services:
       - ./data/models:/root/.cache/huggingface
     environment:
       - HF_TOKEN=${HF_TOKEN}
+      - AUDIO_DIR=/audio
+      - HF_HOME=/root/.cache/huggingface
       - NVIDIA_DRIVER_CAPABILITIES=all
       - NVIDIA_VISIBLE_DEVICES=all
     runtime: nvidia

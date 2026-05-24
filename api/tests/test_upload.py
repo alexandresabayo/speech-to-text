@@ -20,8 +20,8 @@ def test_upload_accepts_audio_file_returns_job_id():
     assert len(data["job_id"]) > 0
 
 
-def test_get_job_result_returns_mock_transcript():
-    """GET /api/jobs/:id/result returns mock Transcript with hardcoded segments."""
+def test_get_job_result_returns_400_when_pending():
+    """GET /api/jobs/:id/result returns 400 when job is pending (not completed)."""
     from api.main import app
     
     client = TestClient(app)
@@ -32,21 +32,11 @@ def test_get_job_result_returns_mock_transcript():
     )
     job_id = upload_response.json()["job_id"]
     
-    # Then get the result
+    # Job is pending, so result should return 400
     response = client.get(f"/api/jobs/{job_id}/result")
     
-    assert response.status_code == 200
-    data = response.json()
-    assert "segments" in data
-    assert isinstance(data["segments"], list)
-    # Mock transcript has hardcoded segments
-    assert len(data["segments"]) > 0
-    # Each segment has required fields
-    segment = data["segments"][0]
-    assert "start" in segment
-    assert "end" in segment
-    assert "text" in segment
-    assert "speaker" in segment
+    assert response.status_code == 400
+    assert "Job not completed" in response.json()["detail"]
 
 
 def test_upload_rejects_non_audio_file():

@@ -1,0 +1,141 @@
+"""ASR module for real transcription using transformers pipeline.
+
+Uses Whisper models from Hugging Face via transformers pipeline.
+Models are loaded from local Docker volume (data/models/hub/).
+"""
+
+import os
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import soundfile as sf
+
+# Model configuration - using Whisper Large V3 Turbo as default
+ASR_MODEL_ID = "openai/whisper-large-v3-turbo"
+
+# Audio directory - resolved at runtime to avoid permission errors in tests
+AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
+
+
+def load_audio(path: str | Path) -> tuple[np.ndarray, int]:
+    """Load audio file to a mono float32 numpy array.
+    
+    Args:
+        path: Path to audio file (WAV, FLAC, OGG, etc.)
+        
+    Returns:
+        Tuple of (audio_array, sample_rate)
+        
+    Raises:
+        ValueError: If file cannot be read or is invalid
+    """
+    path = Path(path)
+    try:
+        array, sr = sf.read(str(path), dtype="float32", always_2d=False)
+    except Exception as e:
+        raise ValueError(f"Error reading audio file '{path}': {e}")
+    
+    if array.ndim == 2:
+        array = array.mean(axis=1)  # Convert stereo to mono
+    
+    if len(array) == 0:
+        raise ValueError(f"Audio file '{path}' contains no samples")
+    
+    return array, int(sr)
+
+
+def build_pipeline() -> Any:
+    """Create and return the default ASR pipeline.
+    
+    Loads model from local cache directory (HF_HOME or data/models/hub).
+    Requires GPU - will raise RuntimeError if CUDA is not available.
+    
+    Returns:
+        A transformers pipeline for automatic-speech-recognition
+        
+    Raises:
+        RuntimeError: If CUDA/GPU is not available
+    """
+    import torch
+    from transformers import pipeline
+    
+    # Ensure GPU is available
+    if not torch.cuda.is_available():
+        raise RuntimeError(
+            "GPU/CUDA is required for ASR transcription. "
+            "CPU fallback is not supported. Please ensure CUDA is available."
+        )
+    
+    # Determine cache directory
+    cache_dir = os.environ.get("HF_HOME")
+    if not cache_dir:
+        # Default to Docker volume mount path
+        cache_dir = "data/models/hub"
+    
+    return pipeline(
+        "automatic-speech-recognition",
+        model=ASR_MODEL_ID,
+        torch_dtype="float16",
+        device=0,  # Always use GPU
+        model_kwargs={"cache_dir": cache_dir},
+    )
+
+
+def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
+    """Transcribe audio file and return transcript with single speaker.
+    
+    Args:
+        audio_path: Path to audio file
+        pipeline: Optional transformers pipeline. If None, creates default.
+        
+    Returns:
+        Transcript dictionary with structure:
+        {
+            "segments": [
+                {
+                    "start": float,
+                    "end": float,
+                    "text": str,
+                    "speaker": "SPEAKER_00"
+                },
+                ...
+            ]
+        }
+    """
+    if pipeline is None:
+        pipeline = build_pipeline()
+    
+    # Load audio
+    array, sr = load_audio(audio_path)
+    
+    # Run ASR (pipeline is already configured to use GPU)
+    result = pipeline(
+        {"array": array, "sampling_rate": sr},
+        generate_kwargs={
+            "language": "english",
+            "task": "transcribe",
+        },
+        return_timestamps="word",
+        batch_size=16,
+    )
+    
+    # Build transcript with single speaker (SPEAKER_00)
+    segments = []
+    for chunk in result.get("chunks", []):
+        timestamp = chunk.get("timestamp", (None, None))
+        text = chunk.get("text", "").strip()
+        if not text:
+            continue
+        
+        start = timestamp[0] if timestamp[0] is not None else 0.0
+        end = timestamp[1] if timestamp[1] is not None else 0.0
+        
+        segments.append({
+            "start": float(start),
+            "end": float(end),
+            "text": text,
+            "speaker": "SPEAKER_00",
+        })
+    
+    return {"segments": segments}
