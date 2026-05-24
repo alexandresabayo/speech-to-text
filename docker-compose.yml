@@ -8,6 +8,10 @@ services:
       - ./data/models:/root/.cache/huggingface
     environment:
       - HF_TOKEN=${HF_TOKEN}
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - NVIDIA_VISIBLE_DEVICES=all
+    runtime: nvidia
+    ipc: host
 
   ui:
     build:
