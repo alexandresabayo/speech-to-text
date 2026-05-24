@@ -66,8 +66,8 @@ def health():
 def upload(file: UploadFile = File(...)):
     """Accept audio file upload, create a Job, and return job_id.
     
-    The job starts in 'pending' status. In production, a background task
-    would call _process_job to transcribe and update the status.
+    The job starts in 'pending' status and is immediately processed.
+    Processing runs synchronously in this implementation.
     """
     if not _validate_audio_file(file.filename):
         raise HTTPException(
@@ -86,9 +86,9 @@ def upload(file: UploadFile = File(...)):
     
     _jobs[job_id] = {"filename": file.filename, "status": "pending", "result": None}
     
-    # In production, we would start a background task here:
-    # _process_job(job_id, str(audio_path))
-    # For now, jobs stay in pending status (tests mock _process_job)
+    # Process the job synchronously
+    # Note: In production with long audio files, this should be a background task
+    _process_job(job_id, str(audio_path))
     
     return {"job_id": job_id}
 

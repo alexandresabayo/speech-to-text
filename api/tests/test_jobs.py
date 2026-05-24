@@ -9,10 +9,13 @@ def test_upload_creates_job_with_pending_status():
     from api.main import app
     
     client = TestClient(app)
-    response = client.post(
-        "/api/upload",
-        files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
-    )
+    
+    # Mock _process_job to avoid real transcription in unit tests
+    with patch("api.main._process_job") as mock_process:
+        response = client.post(
+            "/api/upload",
+            files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
+        )
     
     assert response.status_code == 200
     data = response.json()
@@ -20,7 +23,10 @@ def test_upload_creates_job_with_pending_status():
     assert isinstance(data["job_id"], str)
     assert len(data["job_id"]) > 0
     
-    # Verify job exists with pending status
+    # Verify _process_job was called
+    assert mock_process.called
+    
+    # Verify job exists with pending status (since _process_job was mocked)
     job_id = data["job_id"]
     status_response = client.get(f"/api/jobs/{job_id}/status")
     assert status_response.status_code == 200
@@ -49,19 +55,22 @@ def test_get_job_result_returns_404_when_not_found():
 
 def test_get_job_result_returns_400_when_job_not_completed():
     """GET /api/jobs/{id}/result returns 400 when job is not completed."""
-    from api.main import app
+    from api.main import app, _jobs
     
     client = TestClient(app)
-    # Create a job (it will be pending)
-    upload_response = client.post(
-        "/api/upload",
-        files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
-    )
-    job_id = upload_response.json()["job_id"]
     
-    # Try to get result while job is still pending
+    # Create a job with pending status (mock _process_job)
+    with patch("api.main._process_job"):
+        upload_response = client.post(
+            "/api/upload",
+            files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
+        )
+        job_id = upload_response.json()["job_id"]
+    
+    # Job is still pending since _process_job was mocked
     response = client.get(f"/api/jobs/{job_id}/result")
     assert response.status_code == 400
+    assert "Job not completed" in response.json()["detail"]
 
 
 def test_job_completes_with_transcript():
@@ -71,11 +80,12 @@ def test_job_completes_with_transcript():
     client = TestClient(app)
     
     # Create a job
-    upload_response = client.post(
-        "/api/upload",
-        files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
-    )
-    job_id = upload_response.json()["job_id"]
+    with patch("api.main._process_job"):
+        upload_response = client.post(
+            "/api/upload",
+            files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
+        )
+        job_id = upload_response.json()["job_id"]
     
     # Mock the transcribe function to return a real transcript
     mock_transcript = {
