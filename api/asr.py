@@ -17,6 +17,15 @@ ASR_MODEL_ID = "openai/whisper-large-v3-turbo"
 # Audio directory - resolved at runtime to avoid permission errors in tests
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 
+# Module-level cache for the ASR pipeline (lazy-loaded, shared across all calls)
+_pipeline_cache = None
+
+
+def clear_pipeline_cache() -> None:
+    """Clear the cached ASR pipeline. Useful for testing to ensure fresh state."""
+    global _pipeline_cache
+    _pipeline_cache = None
+
 
 def load_audio(path: str | Path) -> tuple[np.ndarray, int]:
     """Load audio file to a mono float32 numpy array.
@@ -51,12 +60,19 @@ def build_pipeline() -> Any:
     Loads model from local cache directory (HF_HOME or data/models/hub).
     Requires GPU - will raise RuntimeError if CUDA is not available.
     
+    The pipeline is cached at module level, so subsequent calls return the same instance.
+    
     Returns:
         A transformers pipeline for automatic-speech-recognition
         
     Raises:
         RuntimeError: If CUDA/GPU is not available
     """
+    global _pipeline_cache
+    
+    if _pipeline_cache is not None:
+        return _pipeline_cache
+    
     import torch
     from transformers import pipeline
     
@@ -73,13 +89,15 @@ def build_pipeline() -> Any:
         # Default to Docker volume mount path
         cache_dir = "data/models/hub"
     
-    return pipeline(
+    _pipeline_cache = pipeline(
         "automatic-speech-recognition",
         model=ASR_MODEL_ID,
         torch_dtype="float16",
         device=0,  # Always use GPU
         model_kwargs={"cache_dir": cache_dir},
     )
+    
+    return _pipeline_cache
 
 
 def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
@@ -87,7 +105,7 @@ def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
     
     Args:
         audio_path: Path to audio file
-        pipeline: Optional transformers pipeline. If None, creates default.
+        pipeline: Optional transformers pipeline. If None, uses cached default.
         
     Returns:
         Transcript dictionary with structure:

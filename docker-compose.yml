@@ -9,7 +9,7 @@ services:
     environment:
       - HF_TOKEN=${HF_TOKEN}
       - AUDIO_DIR=/audio
-      - HF_HOME=/root/.cache/huggingface
+      - HF_HOME=/root/.cache/huggingface/hub
       - NVIDIA_DRIVER_CAPABILITIES=all
       - NVIDIA_VISIBLE_DEVICES=all
     runtime: nvidia
@@ -19,10 +19,10 @@ services:
     build:
       context: ./ui
       args:
-        - VITE_API_HOST=http://api:8000
+        - VITE_API_HOST=http://localhost:8000
     ports:
       - "5173:5173"
     environment:
-      - VITE_API_HOST=http://api:8000
+      - VITE_API_HOST=http://localhost:8000
     depends_on:
       - api

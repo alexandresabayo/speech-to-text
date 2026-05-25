@@ -4,3 +4,5 @@ transformers
 torch
 soundfile
 numpy
+python-multipart
+pytest

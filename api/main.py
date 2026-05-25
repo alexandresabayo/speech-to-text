@@ -1,10 +1,19 @@
 """FastAPI application for transcription API."""
 
+import sys
 import os
 import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
+
+# Verify Python version matches Docker image (pytorch:2.12.0 uses Python 3.12.3)
+if sys.version_info < (3, 12):
+    raise RuntimeError(
+        f"Python 3.12+ required (Docker uses 3.12.3), got {sys.version}. "
+        "Migrate local env: conda env remove -n transcription -y && "
+        "conda create -n transcription python=3.12 -y && conda activate transcription"
+    )
 
 app = FastAPI()
 
@@ -57,9 +66,26 @@ def _process_job(job_id: str, audio_path: str) -> None:
 
 
 @app.get("/api/health")
-def health():
-    """Health check endpoint."""
-    return {"status": "ok"}
+def health(full: bool = False):
+    """Health check endpoint.
+    
+    Quick check (default): Verifies GPU availability only.
+    Deep check (?full=true): Also verifies the ASR pipeline can be built.
+    """
+    try:
+        # Always verify GPU is available
+        import torch
+        if not torch.cuda.is_available():
+            return {"status": "error", "detail": "GPU/CUDA not available"}, 500
+        
+        # Deep check: verify pipeline can be built (uses asr.py's module-level cache)
+        if full:
+            from api.asr import build_pipeline
+            build_pipeline()
+        
+        return {"status": "ok"}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}, 500
 
 
 @app.post("/api/upload")
