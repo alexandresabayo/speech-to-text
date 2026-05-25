@@ -94,7 +94,7 @@ def build_pipeline() -> Any:
         model=ASR_MODEL_ID,
         torch_dtype="float16",
         device=0,  # Always use GPU
-        model_kwargs={"cache_dir": cache_dir},
+        model_kwargs={"cache_dir": cache_dir, "attn_implementation": "sdpa"},
     )
     
     return _pipeline_cache
@@ -127,33 +127,44 @@ def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
     # Load audio
     array, sr = load_audio(audio_path)
     
-    # Run ASR (pipeline is already configured to use GPU)
-    result = pipeline(
-        {"array": array, "sampling_rate": sr},
-        generate_kwargs={
-            "language": "english",
-            "task": "transcribe",
-        },
-        return_timestamps="word",
-        batch_size=16,
-    )
+    # Chunk parameters (30-second chunks like prototype)
+    chunk_length_s = 30
+    chunk_samples = chunk_length_s * sr
     
     # Build transcript with single speaker (SPEAKER_00)
     segments = []
-    for chunk in result.get("chunks", []):
-        timestamp = chunk.get("timestamp", (None, None))
-        text = chunk.get("text", "").strip()
-        if not text:
-            continue
+    
+    # Process in chunks to reduce memory footprint
+    for chunk_start in range(0, len(array), chunk_samples):
+        chunk_end = min(chunk_start + chunk_samples, len(array))
+        chunk_array = array[chunk_start:chunk_end]
+        offset_s = chunk_start / sr
         
-        start = timestamp[0] if timestamp[0] is not None else 0.0
-        end = timestamp[1] if timestamp[1] is not None else 0.0
+        # Run ASR on this chunk
+        result = pipeline(
+            {"array": chunk_array, "sampling_rate": sr},
+            generate_kwargs={
+                "language": "english",
+                "task": "transcribe",
+            },
+            return_timestamps="word",
+            batch_size=16,
+        )
         
-        segments.append({
-            "start": float(start),
-            "end": float(end),
-            "text": text,
-            "speaker": "SPEAKER_00",
-        })
+        for wc in result.get("chunks", []):
+            timestamp = wc.get("timestamp", (None, None))
+            text = wc.get("text", "").strip()
+            if not text:
+                continue
+            
+            start = (timestamp[0] + offset_s) if timestamp[0] is not None else offset_s
+            end = (timestamp[1] + offset_s) if timestamp[1] is not None else offset_s
+            
+            segments.append({
+                "start": float(start),
+                "end": float(end),
+                "text": text,
+                "speaker": "SPEAKER_00",
+            })
     
     return {"segments": segments}
