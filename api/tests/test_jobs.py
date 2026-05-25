@@ -10,8 +10,9 @@ def test_upload_creates_job_with_pending_status():
     
     client = TestClient(app)
     
-    # Mock _process_job to avoid real transcription in unit tests
-    with patch("api.main._process_job") as mock_process:
+    # Mock _process_job and _validate_audio_file to avoid real validation/transcription
+    with patch("api.main._process_job") as mock_process, \
+         patch("api.main._validate_audio_file", return_value=True) as mock_validate:
         response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
@@ -59,8 +60,9 @@ def test_get_job_result_returns_400_when_job_not_completed():
     
     client = TestClient(app)
     
-    # Create a job with pending status (mock _process_job)
-    with patch("api.main._process_job"):
+    # Create a job with pending status (mock _process_job and _validate_audio_file)
+    with patch("api.main._process_job"), \
+         patch("api.main._validate_audio_file", return_value=True):
         upload_response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
@@ -80,7 +82,8 @@ def test_job_completes_with_transcript():
     client = TestClient(app)
     
     # Create a job
-    with patch("api.main._process_job"):
+    with patch("api.main._process_job"), \
+         patch("api.main._validate_audio_file", return_value=True):
         upload_response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}

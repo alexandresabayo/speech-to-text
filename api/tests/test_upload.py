@@ -10,8 +10,9 @@ def test_upload_accepts_audio_file_returns_job_id():
     
     client = TestClient(app)
     
-    # Mock _process_job to avoid real transcription in unit tests
-    with patch("api.main._process_job") as mock_process:
+    # Mock _process_job and _validate_audio_file to avoid real validation/transcription
+    with patch("api.main._process_job") as mock_process, \
+         patch("api.main._validate_audio_file", return_value=True) as mock_validate:
         response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
@@ -32,8 +33,9 @@ def test_get_job_result_returns_400_when_pending():
     
     client = TestClient(app)
     
-    # Mock _process_job to avoid real transcription
-    with patch("api.main._process_job") as mock_process:
+    # Mock _process_job and _validate_audio_file to avoid real validation/transcription
+    with patch("api.main._process_job") as mock_process, \
+         patch("api.main._validate_audio_file", return_value=True) as mock_validate:
         # First create a job via upload
         upload_response = client.post(
             "/api/upload",
