@@ -17,6 +17,16 @@ if sys.version_info < (3, 12):
 
 app = FastAPI()
 
+# Enable CORS for development (UI on port 5173, API on port 8000)
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # In-memory storage for jobs
 # Job structure: {"filename": str, "status": "pending"|"processing"|"completed"|"failed", "result": dict | None}
 _jobs = {}
