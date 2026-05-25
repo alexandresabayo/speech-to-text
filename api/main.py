@@ -39,8 +39,43 @@ AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 
 
 def _validate_audio_file(filename: str) -> bool:
-    """Validate that the file has an allowed audio extension."""
-    return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
+    """Validate that the file has an allowed audio extension AND valid audio content.
+    
+    Uses soundfile to attempt to read the file. Returns False if:
+    - File extension is not in ALLOWED_EXTENSIONS
+    - File does not exist
+    - File is empty
+    - File content is not valid audio (soundfile cannot read it)
+    
+    Args:
+        filename: Path to the audio file to validate
+        
+    Returns:
+        True if file is valid audio, False otherwise
+    """
+    import soundfile as sf
+    
+    path = Path(filename)
+    
+    # Check extension first (fast rejection)
+    if path.suffix.lower() not in ALLOWED_EXTENSIONS:
+        return False
+    
+    # Check file exists and is not empty
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    
+    # Try to read the file to validate content
+    try:
+        with sf.SoundFile(str(path), 'r') as f:
+            # If we can open it and read at least one frame, it's valid
+            # We don't need to read all frames, just verify it's readable
+            if f.frames > 0:
+                return True
+            return False
+    except Exception:
+        # soundfile.read() failed - not a valid audio file
+        return False
 
 
 def _process_job(job_id: str, audio_path: str) -> None:
@@ -102,14 +137,44 @@ def health(full: bool = False):
 def upload(file: UploadFile = File(...)):
     """Accept audio file upload, create a Job, and return job_id.
     
-    The job starts in 'pending' status and is immediately processed.
-    Processing runs synchronously in this implementation.
+    The job starts in 'pending' status. Processing runs in a background thread
+    to avoid blocking the upload response, which would cause timeouts for long audio files.
     """
-    if not _validate_audio_file(file.filename):
+    # Validate file extension first (fast check)
+    if Path(file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid file type. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
         )
+    
+    # Read the uploaded file content into memory
+    file_content = file.file.read()
+    
+    # If empty, reject
+    if not file_content:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty"
+        )
+    
+    # Validate the actual audio content by creating a temp file
+    # This ensures the content is valid audio, not just the extension
+    temp_path = None
+    try:
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=Path(file.filename).suffix, delete=False) as tmp:
+            tmp.write(file_content)
+            temp_path = tmp.name
+        
+        if not _validate_audio_file(temp_path):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid audio file content. File extension does not match actual content."
+            )
+    finally:
+        # Clean up temp file
+        if temp_path and Path(temp_path).exists():
+            Path(temp_path).unlink()
     
     job_id = str(uuid.uuid4())
     
@@ -118,13 +183,19 @@ def upload(file: UploadFile = File(...)):
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     
     with open(audio_path, "wb") as f:
-        f.write(file.file.read())
+        f.write(file_content)
     
     _jobs[job_id] = {"filename": file.filename, "status": "pending", "result": None}
     
-    # Process the job synchronously
-    # Note: In production with long audio files, this should be a background task
-    _process_job(job_id, str(audio_path))
+    # Start processing in a background thread to avoid blocking the response
+    # This prevents uvicorn from dropping the connection due to long processing times
+    import threading
+    thread = threading.Thread(
+        target=_process_job,
+        args=(job_id, str(audio_path)),
+        daemon=True  # Daemon thread won't prevent process exit
+    )
+    thread.start()
     
     return {"job_id": job_id}
 
