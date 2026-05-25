@@ -7,10 +7,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 
-# Verify Python version matches Docker image (pytorch:2.12.0 uses Python 3.12.3)
+# Verify Python version (3.12+ required)
 if sys.version_info < (3, 12):
     raise RuntimeError(
-        f"Python 3.12+ required (Docker uses 3.12.3), got {sys.version}. "
+        f"Python 3.12+ required, got {sys.version}. "
         "Migrate local env: conda env remove -n transcription -y && "
         "conda create -n transcription python=3.12 -y && conda activate transcription"
     )

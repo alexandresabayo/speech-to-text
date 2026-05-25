@@ -4,7 +4,6 @@ import ConnectivityStatus from './components/ConnectivityStatus.vue'
 import DropZone from './components/DropZone.vue'
 import ResultState from './components/ResultState.vue'
 
-// Use service name in Docker, localhost in dev
 // Default to localhost for local development
 const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
 const API_BASE = `${API_HOST}/api`

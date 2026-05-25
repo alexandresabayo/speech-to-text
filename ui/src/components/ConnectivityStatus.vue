@@ -3,7 +3,6 @@ import { ref, onMounted, onUnmounted } from 'vue'
 
 const status = ref('Disconnected')
 
-// Use service name in Docker, localhost in dev
 // Default to localhost for local development
 const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
 

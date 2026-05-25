@@ -1,7 +1,7 @@
 """ASR module for real transcription using transformers pipeline.
 
 Uses Whisper models from Hugging Face via transformers pipeline.
-Models are loaded from local Docker volume (data/models/hub/).
+Models are loaded from local cache directory.
 """
 
 import os
@@ -86,7 +86,6 @@ def build_pipeline() -> Any:
     # Determine cache directory
     cache_dir = os.environ.get("HF_HOME")
     if not cache_dir:
-        # Default to Docker volume mount path
         cache_dir = "data/models/hub"
     
     _pipeline_cache = pipeline(
@@ -135,19 +134,21 @@ def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
     segments = []
     
     # Process in chunks to reduce memory footprint
+    segments = []
     for chunk_start in range(0, len(array), chunk_samples):
         chunk_end = min(chunk_start + chunk_samples, len(array))
         chunk_array = array[chunk_start:chunk_end]
         offset_s = chunk_start / sr
+        chunk_duration_s = (chunk_end - chunk_start) / sr
         
-        # Run ASR on this chunk
+        # Run ASR on this chunk - use sentence-level timestamps
         result = pipeline(
             {"array": chunk_array, "sampling_rate": sr},
             generate_kwargs={
                 "language": "english",
                 "task": "transcribe",
             },
-            return_timestamps="word",
+            return_timestamps=True,
             batch_size=16,
         )
         
@@ -157,8 +158,16 @@ def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
             if not text:
                 continue
             
+            # Calculate absolute timestamps
             start = (timestamp[0] + offset_s) if timestamp[0] is not None else offset_s
-            end = (timestamp[1] + offset_s) if timestamp[1] is not None else offset_s
+            # Fix: if end timestamp is missing, use chunk end as upper bound
+            if timestamp[1] is not None:
+                end = timestamp[1] + offset_s
+            elif timestamp[0] is not None:
+                # Estimate end: use chunk end or start + 1s, whichever is smaller
+                end = min(offset_s + chunk_duration_s, start + 5.0)
+            else:
+                end = offset_s
             
             segments.append({
                 "start": float(start),
@@ -166,5 +175,8 @@ def transcribe(audio_path: str | Path, pipeline: Any = None) -> dict[str, Any]:
                 "text": text,
                 "speaker": "SPEAKER_00",
             })
+    
+    # Clear pipeline cache to free GPU memory after transcription
+    clear_pipeline_cache()
     
     return {"segments": segments}
