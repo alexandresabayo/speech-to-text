@@ -319,3 +319,20 @@ def get_job_result(job_id: str):
     
     # Job exists but no transcript yet
     raise HTTPException(status_code=400, detail="No transcript available yet")
+
+
+@app.get("/api/jobs/{job_id}/paragraphs")
+def get_job_paragraphs(job_id: str):
+    """Return paragraph-formatted transcript for display."""
+    from api.models import JobId, Paragraph
+    from api.asr import assemble_paragraphs
+    
+    job = _job_repository.get(JobId(job_id))
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    if not job.transcript or not job.transcript.segments:
+        raise HTTPException(status_code=400, detail="No transcript available yet")
+    
+    paragraphs = assemble_paragraphs(job.transcript.segments)
+    return {"paragraphs": Paragraph.render_for_display(paragraphs)}

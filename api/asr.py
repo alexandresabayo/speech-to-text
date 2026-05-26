@@ -395,5 +395,64 @@ def asr_only(
             torch.cuda.empty_cache()
 
 
+def assemble_paragraphs(segments: list["Segment"]) -> list["Paragraph"]:
+    """Assemble segments into paragraphs for display.
+    
+    Rules:
+    1. New paragraph on speaker change
+    2. New paragraph at sentence-ending punctuation after 300s
+    3. Forced new paragraph after 600s
+    4. Long silence gap (>10s) sets preceded_by_long_silence flag
+    """
+    from api.models import Paragraph
+    
+    if not segments:
+        return []
+    
+    sorted_segments = sorted(segments, key=lambda s: s.start)
+    paragraphs = []
+    current_paragraph = None
+    accumulated_duration = 0.0
+    SENTENCE_ENDERS = frozenset(".!?")
+    PARAGRAPH_EVERY = 300.0
+    MAX_PARAGRAPH = 600.0
+    LONG_SILENCE_THRESHOLD = 10.0
+    
+    for i, segment in enumerate(sorted_segments):
+        gap = segment.start - sorted_segments[i-1].end if i > 0 else 0.0
+        is_long_silence = gap > LONG_SILENCE_THRESHOLD
+        speaker_changed = current_paragraph is None or segment.speaker != current_paragraph.speaker
+        segment_duration = segment.end - segment.start
+        
+        if current_paragraph is None:
+            current_paragraph = Paragraph(speaker=segment.speaker, start=segment.start, words=[segment.text], preceded_by_long_silence=False)
+            accumulated_duration = segment_duration
+        elif speaker_changed:
+            current_paragraph.preceded_by_long_silence = is_long_silence
+            paragraphs.append(current_paragraph)
+            current_paragraph = Paragraph(speaker=segment.speaker, start=segment.start, words=[segment.text], preceded_by_long_silence=False)
+            accumulated_duration = segment_duration
+        elif is_long_silence:
+            paragraphs.append(current_paragraph)
+            current_paragraph = Paragraph(speaker=segment.speaker, start=segment.start, words=[segment.text], preceded_by_long_silence=True)
+            accumulated_duration = segment_duration
+        elif accumulated_duration >= MAX_PARAGRAPH:
+            paragraphs.append(current_paragraph)
+            current_paragraph = Paragraph(speaker=segment.speaker, start=segment.start, words=[segment.text], preceded_by_long_silence=False)
+            accumulated_duration = segment_duration
+        elif accumulated_duration >= PARAGRAPH_EVERY and segment.text and segment.text[-1] in SENTENCE_ENDERS:
+            paragraphs.append(current_paragraph)
+            current_paragraph = Paragraph(speaker=segment.speaker, start=segment.start, words=[segment.text], preceded_by_long_silence=False)
+            accumulated_duration = segment_duration
+        else:
+            current_paragraph.words.append(segment.text)
+            accumulated_duration += segment_duration
+    
+    if current_paragraph and current_paragraph.words:
+        paragraphs.append(current_paragraph)
+    
+    return paragraphs
+
+
 # Backward compatibility: transcribe now delegates to transcribe_with_diarization
 transcribe = transcribe_with_diarization

@@ -61,6 +61,24 @@ class Segment(BaseModel):
         return v
 
 
+class Paragraph(BaseModel):
+    """Display-only grouping of consecutive segments from the same speaker."""
+    speaker: str
+    start: float
+    words: list[str]
+    preceded_by_long_silence: bool = False
+    
+    @staticmethod
+    def render_for_display(paragraphs: list["Paragraph"]) -> str:
+        """Render paragraphs for display without timestamps."""
+        output_lines = []
+        for i, p in enumerate(paragraphs):
+            if p.preceded_by_long_silence and i > 0:
+                output_lines.append("")
+            output_lines.append(f"{p.speaker}: {' '.join(p.words)}")
+        return "\n".join(output_lines)
+
+
 class Transcript(BaseModel):
     """Structured output of ASR.
     
