@@ -9,6 +9,7 @@ const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
 const API_BASE = `${API_HOST}/api`
 
 const transcript = ref(null)
+const jobId = ref(null)
 const isProcessing = ref(false)
 const error = ref(null)
 const currentStage = ref(null)
@@ -123,15 +124,15 @@ async function handleFileDropped(file) {
     }
     
     const uploadData = await uploadResponse.json()
-    const jobId = uploadData.job_id
+    jobId.value = uploadData.job_id
     
     // Poll for completion, updating with intermediate results
-    await pollJobWithIntermediateResults(jobId, (intermediateTranscript) => {
+    await pollJobWithIntermediateResults(uploadData.job_id, (intermediateTranscript) => {
       transcript.value = intermediateTranscript
     })
     
     // Once completed, get the final result
-    const resultResponse = await fetch(`${API_BASE}/jobs/${jobId}/result`)
+    const resultResponse = await fetch(`${API_BASE}/jobs/${uploadData.job_id}/result`)
     if (!resultResponse.ok) {
       throw new Error('Failed to get transcript')
     }
@@ -157,6 +158,6 @@ async function handleFileDropped(file) {
     </div>
     <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
     
-    <ResultState v-if="transcript" :transcript="transcript" />
+    <ResultState v-if="transcript" :jobId="jobId" :transcript="transcript" />
   </div>
 </template>

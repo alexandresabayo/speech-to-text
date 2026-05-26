@@ -1,16 +1,43 @@
 <script setup>
 const props = defineProps({
+  jobId: {
+    type: String,
+    required: true
+  },
   transcript: {
     type: Object,
     default: null
   }
 })
+
+import { ref, watch } from 'vue'
+
+const paragraphs = ref(null)
+
+watch(() => props.transcript, async (newTranscript) => {
+  if (newTranscript?.segments?.length > 0) {
+    const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
+    const response = await fetch(`${API_HOST}/api/jobs/${props.jobId}/paragraphs`)
+    if (response.ok) {
+      const data = await response.json()
+      paragraphs.value = data.paragraphs
+    }
+  }
+}, { immediate: true })
 </script>
 
 <template>
   <div data-testid="result-state">
     <h2>Transcript</h2>
-    <div v-if="transcript && transcript.segments">
+    <div v-if="paragraphs" data-testid="paragraphs">
+      <div 
+        v-for="(para, index) in paragraphs.split('\n')" 
+        :key="index"
+        style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
+        v-html="para"
+      />
+    </div>
+    <div v-else-if="transcript?.segments" data-testid="segments">
       <div 
         v-for="(segment, index) in transcript.segments" 
         :key="index"
@@ -25,8 +52,6 @@ const props = defineProps({
         </span>
       </div>
     </div>
-    <div v-else>
-      No transcript available
-    </div>
+    <div v-else>No transcript available</div>
   </div>
 </template>
