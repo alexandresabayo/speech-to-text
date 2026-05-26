@@ -17,7 +17,9 @@ const props = defineProps({
         data-testid="segment"
         style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
       >
-        <strong>{{ segment.speaker }}</strong>: {{ segment.text }}
+        <strong>{{ segment.speaker }}</strong>: 
+        <span v-if="segment.text">{{ segment.text }}</span>
+        <span v-else style="color: #aaa; font-style: italic;">[Processing audio...]</span>
         <span style="color: #888; font-size: 0.8em; margin-left: 10px;">
           {{ segment.start.toFixed(1) }}s - {{ segment.end.toFixed(1) }}s
         </span>

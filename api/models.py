@@ -25,6 +25,13 @@ class JobStatus(Enum):
     FAILED = "failed"
 
 
+class JobStage(Enum):
+    """Type-safe job processing stages for progress tracking (004-c)."""
+    UPLOADING = "uploading"
+    DIARIZING = "diarizing"
+    TRANSCRIBING = "transcribing"
+
+
 class JobConfiguration(BaseModel):
     """Input contract for creating a Job.
     
@@ -70,3 +77,4 @@ class Job(BaseModel):
     status: JobStatus
     transcript: Transcript | None = None
     error: str | None = None
+    current_stage: JobStage | None = None  # Progress tracking (004-c)

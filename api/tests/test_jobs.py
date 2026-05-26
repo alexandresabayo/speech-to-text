@@ -72,7 +72,8 @@ def test_get_job_result_returns_400_when_job_not_completed():
     # Job is still pending since _process_job was mocked
     response = client.get(f"/api/jobs/{job_id}/result")
     assert response.status_code == 400
-    assert "Job not completed" in response.json()["detail"]
+    # Error message updated for intermediate results support
+    assert "No transcript available yet" in response.json()["detail"]
 
 
 def test_job_completes_with_transcript():

@@ -48,7 +48,8 @@ def test_get_job_result_returns_400_when_pending():
         response = client.get(f"/api/jobs/{job_id}/result")
         
         assert response.status_code == 400
-        assert "Job not completed" in response.json()["detail"]
+        # Error message updated for intermediate results support
+        assert "No transcript available yet" in response.json()["detail"]
 
 
 def test_upload_rejects_non_audio_file():

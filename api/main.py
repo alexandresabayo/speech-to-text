@@ -7,6 +7,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
 
+import warnings
+warnings.filterwarnings("ignore")
+
 # Verify Python version (3.12+ required)
 if sys.version_info < (3, 12):
     raise RuntimeError(
@@ -88,17 +91,23 @@ def _validate_audio_file(filename: str) -> bool:
 
 
 def _process_job(job_id: str, audio_path: str) -> None:
-    """Process a job by transcribing the audio file.
+    """Process a job by transcribing the audio file in two phases.
     
-    This function is called to perform the actual ASR transcription.
-    It updates the job status from PENDING to PROCESSING, then to COMPLETED/FAILED.
+    Phase 1: Diarization - detect speaker segments, display intermediate results
+    Phase 2: ASR - transcribe audio with speaker labels from diarization
+    
+    This provides user visibility into progress and reduces peak VRAM usage
+    by running diarization before ASR pipeline is created.
     
     Args:
         job_id: The job ID to process
         audio_path: Path to the audio file to transcribe
     """
-    from api.asr import transcribe
-    from api.models import JobId
+    from api.asr import asr_only, transcribe
+    from api.diarization import diarize
+    from api.models import JobId, JobStage, JobConfiguration
+    import gc
+    import torch
     
     # Convert string job_id to JobId type
     job_id_typed = JobId(job_id)
@@ -112,19 +121,61 @@ def _process_job(job_id: str, audio_path: str) -> None:
         job.status = JobStatus.PROCESSING
         _job_repository.update(job)
         
-        # Transcribe the audio with job configuration
-        transcript = transcribe(audio_path, config=job.config)
+        # Phase 1: Diarization first (if multiple speakers) - 004-c
+        if job.config.num_speakers > 1:
+            job.current_stage = JobStage.DIARIZING
+            _job_repository.update(job)
+            
+            try:
+                diarization_result = diarize(audio_path, num_speakers=job.config.num_speakers)
+                # Store intermediate diarization-only result for UI display
+                # Speaker segments without text - temporary state
+                job.transcript = diarization_result
+                job.current_stage = JobStage.TRANSCRIBING
+                _job_repository.update(job)
+            except Exception as e:
+                job.status = JobStatus.FAILED
+                job.error = f"Diarization failed: {e}"
+                job.transcript = None
+                job.current_stage = None
+                _job_repository.update(job)
+                return
+            
+            # Extract segments for ASR
+            diarization_segments = [
+                (seg.start, seg.end, seg.speaker)
+                for seg in diarization_result.segments
+            ]
+            
+            # Phase 2: ASR with pre-computed diarization segments
+            transcript = asr_only(
+                audio_path, 
+                config=job.config, 
+                diarization_segments=diarization_segments
+            )
+        else:
+            # Single speaker - no diarization needed
+            job.current_stage = JobStage.TRANSCRIBING
+            _job_repository.update(job)
+            transcript = asr_only(audio_path, config=job.config)
         
-        # Update job with result
+        # Update job with final result
         job.status = JobStatus.COMPLETED
         job.transcript = transcript
         job.error = None
+        job.current_stage = None
         _job_repository.update(job)
     except Exception as e:
         job.status = JobStatus.FAILED
         job.error = str(e)
         job.transcript = None
+        job.current_stage = None
         _job_repository.update(job)
+    finally:
+        # Safety net: ensure CUDA cache is cleared even on exception (004-b)
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
 @app.get("/api/health")
@@ -232,21 +283,39 @@ def upload(file: UploadFile = File(...)):
 
 @app.get("/api/jobs/{job_id}/status")
 def get_job_status(job_id: str):
-    """Return current status of a job."""
+    """Return current status of a job with error details and progress stage."""
     from api.models import JobId
     job = _job_repository.get(JobId(job_id))
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return {"status": job.status.value}
+    
+    response = {"status": job.status.value}
+    # Include error details when job failed for better visibility (004-a)
+    if job.status.value == "failed" and job.error:
+        response["error"] = job.error
+    # Include current stage for progress tracking (004-c)
+    if job.current_stage:
+        response["current_stage"] = job.current_stage.value
+    return response
 
 
 @app.get("/api/jobs/{job_id}/result")
 def get_job_result(job_id: str):
-    """Return Transcript for a completed job, 400 otherwise."""
+    """Return Transcript for a job - final or intermediate (diarization-only).
+    
+    Returns intermediate diarization results (segments without text) during processing,
+    and final ASR+Diarization results when completed.
+    """
     from api.models import JobId, JobStatus
     job = _job_repository.get(JobId(job_id))
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    if job.status != JobStatus.COMPLETED:
-        raise HTTPException(status_code=400, detail="Job not completed")
-    return job.transcript
+    
+    # Return transcript if available (final or intermediate)
+    # Intermediate results: diarization-only transcript (segments with empty text)
+    # Final results: ASR+Diarization transcript (segments with text)
+    if job.transcript:
+        return job.transcript
+    
+    # Job exists but no transcript yet
+    raise HTTPException(status_code=400, detail="No transcript available yet")
