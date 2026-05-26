@@ -7,7 +7,8 @@ from unittest.mock import patch, MagicMock
 
 def test_upload_returns_immediately_with_pending_status():
     """Upload returns job_id immediately with status='pending' while job processes in background."""
-    from api.main import app, _jobs
+    from api.main import app
+    from api.models import JobStatus
     import threading
     
     client = TestClient(app)
@@ -19,9 +20,14 @@ def test_upload_returns_immediately_with_pending_status():
     def slow_process_job(job_id, audio_path):
         processing_started.append(True)
         time.sleep(2)  # Simulate long-running ASR
-        if job_id in _jobs:
-            _jobs[job_id]["status"] = "completed"
-            _jobs[job_id]["result"] = {"segments": []}
+        # Update job status to completed via JobRepository
+        from api.main import _job_repository
+        from api.models import JobId
+        job = _job_repository.get(JobId(job_id))
+        if job:
+            job.status = JobStatus.COMPLETED
+            job.transcript = MagicMock()  # Mock transcript
+            _job_repository.update(job)
     
     # Mock validate to avoid real file validation
     with patch("api.main._process_job", side_effect=slow_process_job), \
@@ -43,9 +49,10 @@ def test_upload_returns_immediately_with_pending_status():
         # Upload should return quickly (< 1 second), not wait for 2s sleep
         assert upload_time < 1.0, f"Upload took {upload_time}s, expected < 1s"
         
-        # Job should exist with status='pending' initially (before background job completes)
-        assert job_id in _jobs
-        assert _jobs[job_id]["status"] == "pending"
+        # Job should exist with status='pending' initially
+        status_response = client.get(f"/api/jobs/{job_id}/status")
+        assert status_response.status_code == 200
+        assert status_response.json()["status"] == "pending"
         
         # Background processing should have started (give it a moment to start the thread)
         time.sleep(0.1)
@@ -54,7 +61,8 @@ def test_upload_returns_immediately_with_pending_status():
 
 def test_upload_job_processes_in_background():
     """Job processes in background after upload returns."""
-    from api.main import app, _jobs
+    from api.main import app
+    from api.models import JobStatus, Segment, Transcript
     import threading
     
     client = TestClient(app)
@@ -68,9 +76,13 @@ def test_upload_job_processes_in_background():
         processing_started = True
         # Simulate processing
         time.sleep(0.1)
-        if job_id in _jobs:
-            _jobs[job_id]["status"] = "completed"
-            _jobs[job_id]["result"] = {"segments": [{"text": "test", "start": 0.0, "end": 1.0, "speaker": "SPEAKER_00"}]}
+        from api.main import _job_repository
+        from api.models import JobId
+        job = _job_repository.get(JobId(job_id))
+        if job:
+            job.status = JobStatus.COMPLETED
+            job.transcript = Transcript(segments=[Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")])
+            _job_repository.update(job)
         processing_completed = True
     
     with patch("api.main._process_job", side_effect=track_process_job), \
@@ -96,5 +108,10 @@ def test_upload_job_processes_in_background():
         assert processing_completed, "Background processing did not complete"
         
         # Job should now be completed
-        assert _jobs[job_id]["status"] == "completed"
-        assert "segments" in _jobs[job_id]["result"]
+        status_response = client.get(f"/api/jobs/{job_id}/status")
+        assert status_response.status_code == 200
+        assert status_response.json()["status"] == "completed"
+        
+        result_response = client.get(f"/api/jobs/{job_id}/result")
+        assert result_response.status_code == 200
+        assert "segments" in result_response.json()

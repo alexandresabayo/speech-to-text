@@ -6,8 +6,9 @@ from unittest.mock import MagicMock, patch
 
 
 def test_transcribe_with_mock_pipeline():
-    """transcribe function accepts mock pipeline and returns transcript with SPEAKER_00."""
+    """transcribe function accepts mock pipeline and returns Transcript with SPEAKER_00."""
     from api.asr import transcribe
+    from api.models import Transcript
     
     # Create a mock pipeline that returns expected output
     mock_pipeline = MagicMock()
@@ -28,19 +29,19 @@ def test_transcribe_with_mock_pipeline():
         result = transcribe("/fake/path.wav", pipeline=mock_pipeline)
     
     assert result is not None
-    assert "segments" in result
-    assert len(result["segments"]) > 0
-    segment = result["segments"][0]
-    assert "speaker" in segment
-    assert segment["speaker"] == "SPEAKER_00"
-    assert "text" in segment
-    assert "start" in segment
-    assert "end" in segment
+    assert isinstance(result, Transcript)
+    assert len(result.segments) > 0
+    segment = result.segments[0]
+    assert segment.speaker == "SPEAKER_00"
+    assert segment.text == "Hello world"
+    assert segment.start == 0.0
+    assert segment.end == 2.5
 
 
 def test_transcribe_uses_default_pipeline_when_none_provided():
     """transcribe function uses default pipeline when pipeline=None."""
     from api.asr import transcribe
+    from api.models import Transcript
     
     with patch("api.asr.build_pipeline") as mock_build, \
          patch("api.asr.load_audio") as mock_load:
@@ -55,7 +56,7 @@ def test_transcribe_uses_default_pipeline_when_none_provided():
         result = transcribe("/fake/path.wav", pipeline=None)
     
     mock_build.assert_called_once()
-    assert result is not None
+    assert isinstance(result, Transcript)
 
 
 def test_build_pipeline_exists():
@@ -70,6 +71,7 @@ def test_integration_transcribe_real_audio_on_gpu():
     """Integration test: transcribe real audio file with real pipeline on GPU."""
     import torch
     from api.asr import transcribe
+    from api.models import Transcript
     
     # Ensure GPU is available
     assert torch.cuda.is_available(), "GPU must be available for integration test"
@@ -78,19 +80,14 @@ def test_integration_transcribe_real_audio_on_gpu():
     audio_path = "data/audio/test_short.wav"
     result = transcribe(audio_path)
     
-    # Verify result structure
-    assert "segments" in result
-    assert len(result["segments"]) > 0
+    # Verify result is a Transcript model
+    assert isinstance(result, Transcript)
+    assert len(result.segments) > 0
     
     # Verify each segment has required fields
-    for segment in result["segments"]:
-        assert "start" in segment
-        assert "end" in segment
-        assert "text" in segment
-        assert "speaker" in segment
-        assert segment["speaker"] == "SPEAKER_00"
-        # Verify timestamps are reasonable
-        assert segment["start"] >= 0
-        assert segment["end"] >= segment["start"]
+    for segment in result.segments:
+        assert segment.start >= 0
+        assert segment.end >= segment.start
+        assert segment.speaker == "SPEAKER_00"
         # Verify text is not empty
-        assert len(segment["text"]) > 0
+        assert len(segment.text) > 0

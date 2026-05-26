@@ -33,9 +33,10 @@ def test_get_job_result_returns_400_when_pending():
     
     client = TestClient(app)
     
-    # Mock _process_job and _validate_audio_file to avoid real validation/transcription
-    with patch("api.main._process_job") as mock_process, \
-         patch("api.main._validate_audio_file", return_value=True) as mock_validate:
+    # Mock _process_job to NOT complete the job (keep it pending)
+    # Since we mock _process_job, the job will stay in pending state
+    with patch("api.main._process_job"), \
+         patch("api.main._validate_audio_file", return_value=True):
         # First create a job via upload
         upload_response = client.post(
             "/api/upload",
@@ -43,13 +44,7 @@ def test_get_job_result_returns_400_when_pending():
         )
         job_id = upload_response.json()["job_id"]
         
-        # Mock _process_job to NOT complete the job (keep it pending)
-        # But actually _process_job sets status to processing then completed
-        # So we need to manually set the job to pending after upload
-        from api.main import _jobs
-        _jobs[job_id]["status"] = "pending"
-        
-        # Job is pending, so result should return 400
+        # Job is pending (since _process_job was mocked and didn't run), so result should return 400
         response = client.get(f"/api/jobs/{job_id}/result")
         
         assert response.status_code == 400

@@ -56,7 +56,7 @@ def test_get_job_result_returns_404_when_not_found():
 
 def test_get_job_result_returns_400_when_job_not_completed():
     """GET /api/jobs/{id}/result returns 400 when job is not completed."""
-    from api.main import app, _jobs
+    from api.main import app
     
     client = TestClient(app)
     
@@ -77,7 +77,8 @@ def test_get_job_result_returns_400_when_job_not_completed():
 
 def test_job_completes_with_transcript():
     """Job transitions from pending to completed with transcript containing SPEAKER_00."""
-    from api.main import app, _jobs
+    from api.main import app
+    from api.models import Segment, Transcript
     
     client = TestClient(app)
     
@@ -90,12 +91,12 @@ def test_job_completes_with_transcript():
         )
         job_id = upload_response.json()["job_id"]
     
-    # Mock the transcribe function to return a real transcript
-    mock_transcript = {
-        "segments": [
-            {"start": 0.0, "end": 1.0, "text": "Hello world", "speaker": "SPEAKER_00"}
+    # Mock the transcribe function to return a Transcript model
+    mock_transcript = Transcript(
+        segments=[
+            Segment(start=0.0, end=1.0, text="Hello world", speaker="SPEAKER_00")
         ]
-    }
+    )
     
     with patch("api.asr.transcribe") as mock_transcribe:
         mock_transcribe.return_value = mock_transcript
@@ -109,7 +110,7 @@ def test_job_completes_with_transcript():
     assert status_response.status_code == 200
     assert status_response.json()["status"] == "completed"
     
-    # Get result
+    # Get result - should be serialized Transcript
     result_response = client.get(f"/api/jobs/{job_id}/result")
     assert result_response.status_code == 200
     result = result_response.json()

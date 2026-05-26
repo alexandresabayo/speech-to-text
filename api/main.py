@@ -27,9 +27,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory storage for jobs
-# Job structure: {"filename": str, "status": "pending"|"processing"|"completed"|"failed", "result": dict | None}
-_jobs = {}
+# JobRepository for job lifecycle management
+from api.jobs import JobRepository
+from api.models import JobConfiguration, JobStatus
+
+_job_repository = JobRepository()
+
+# Default job configuration (hardcoded per PRD #009, Option D)
+_DEFAULT_JOB_CONFIG = JobConfiguration(
+    asr_model="openai/whisper-large-v3-turbo",
+    language="english",
+    num_speakers=2,
+)
 
 # Allowed audio file extensions
 ALLOWED_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
@@ -82,32 +91,40 @@ def _process_job(job_id: str, audio_path: str) -> None:
     """Process a job by transcribing the audio file.
     
     This function is called to perform the actual ASR transcription.
-    It updates the job status from 'pending' to 'processing', then to 'completed'.
+    It updates the job status from PENDING to PROCESSING, then to COMPLETED/FAILED.
     
     Args:
         job_id: The job ID to process
         audio_path: Path to the audio file to transcribe
     """
     from api.asr import transcribe
+    from api.models import JobId
     
-    if job_id not in _jobs:
+    # Convert string job_id to JobId type
+    job_id_typed = JobId(job_id)
+    job = _job_repository.get(job_id_typed)
+    
+    if job is None:
         return
-    
-    job = _jobs[job_id]
     
     try:
         # Update status to processing
-        job["status"] = "processing"
+        job.status = JobStatus.PROCESSING
+        _job_repository.update(job)
         
-        # Transcribe the audio
-        transcript = transcribe(audio_path)
+        # Transcribe the audio with job configuration
+        transcript = transcribe(audio_path, config=job.config)
         
         # Update job with result
-        job["status"] = "completed"
-        job["result"] = transcript
+        job.status = JobStatus.COMPLETED
+        job.transcript = transcript
+        job.error = None
+        _job_repository.update(job)
     except Exception as e:
-        job["status"] = "failed"
-        job["error"] = str(e)
+        job.status = JobStatus.FAILED
+        job.error = str(e)
+        job.transcript = None
+        _job_repository.update(job)
 
 
 @app.get("/api/health")
@@ -176,16 +193,29 @@ def upload(file: UploadFile = File(...)):
         if temp_path and Path(temp_path).exists():
             Path(temp_path).unlink()
     
-    job_id = str(uuid.uuid4())
-    
-    # Save the uploaded file to the audio directory
+    # Generate job ID and save the uploaded file to the audio directory
+    # Use the string job_id for filename (JobId is str-compatible)
+    from uuid import uuid4
+    job_id = str(uuid4())
     audio_path = Path(AUDIO_DIR) / f"{job_id}.wav"
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     
     with open(audio_path, "wb") as f:
         f.write(file_content)
     
-    _jobs[job_id] = {"filename": file.filename, "status": "pending", "result": None}
+    # Create Job via repository with default configuration
+    # Note: We use the generated job_id string to create a JobId, then store with that ID
+    from api.models import JobId
+    job_id_typed = JobId(job_id)
+    # Manually create and store the job to use our pre-generated ID
+    from api.models import Job, JobStatus
+    job = Job(
+        id=job_id_typed,
+        audio_path=audio_path,
+        config=_DEFAULT_JOB_CONFIG,
+        status=JobStatus.PENDING,
+    )
+    _job_repository._store[job_id_typed] = job
     
     # Start processing in a background thread to avoid blocking the response
     # This prevents uvicorn from dropping the connection due to long processing times
@@ -203,17 +233,20 @@ def upload(file: UploadFile = File(...)):
 @app.get("/api/jobs/{job_id}/status")
 def get_job_status(job_id: str):
     """Return current status of a job."""
-    if job_id not in _jobs:
+    from api.models import JobId
+    job = _job_repository.get(JobId(job_id))
+    if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return {"status": _jobs[job_id]["status"]}
+    return {"status": job.status.value}
 
 
 @app.get("/api/jobs/{job_id}/result")
 def get_job_result(job_id: str):
     """Return Transcript for a completed job, 400 otherwise."""
-    if job_id not in _jobs:
+    from api.models import JobId, JobStatus
+    job = _job_repository.get(JobId(job_id))
+    if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    job = _jobs[job_id]
-    if job["status"] != "completed":
+    if job.status != JobStatus.COMPLETED:
         raise HTTPException(status_code=400, detail="Job not completed")
-    return job["result"]
+    return job.transcript
