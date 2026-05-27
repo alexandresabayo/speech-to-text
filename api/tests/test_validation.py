@@ -20,7 +20,7 @@ def test_validate_audio_file_accepts_valid_wav():
     from api.main import _validate_audio_file
     
     # Use the known valid WAV file from data/audio/
-    valid_file = "data/audio/25778258-6060-4acc-9892-433ddb0e196a.wav"
+    valid_file = "data/audio/test_short.wav"
     assert _validate_audio_file(valid_file) is True
 
 
