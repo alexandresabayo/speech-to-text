@@ -114,7 +114,8 @@ def _process_job_with_sse(
     job_id: str,
     audio_path: str,
     event_queue: queue.Queue,
-    num_speakers: int = 2
+    num_speakers: int = 2,
+    original_filename: str = None
 ) -> None:
     """Process a job and emit SSE events to the provided queue.
     
@@ -123,6 +124,7 @@ def _process_job_with_sse(
         audio_path: Path to the audio file to transcribe
         event_queue: Queue to send SSE events to
         num_speakers: Number of expected speakers
+        original_filename: Original uploaded filename for metadata
     """
     from api.asr import asr_only, assemble_paragraphs
     from api.diarization import diarize
@@ -130,9 +132,13 @@ def _process_job_with_sse(
     import soundfile as sf
     import gc
     import torch
+    import time
     
     step_labels = _get_step_labels(num_speakers)
     total_steps = 3
+    
+    # Track processing time from first step start
+    processing_start_time = None
     
     try:
         # Load audio once upfront
@@ -141,7 +147,8 @@ def _process_job_with_sse(
             array = array.mean(axis=1)
         audio_duration = len(array) / sr
         
-        # Emit step 1 start
+        # Emit step 1 start - mark processing start time
+        processing_start_time = time.time()
         event_queue.put({
             "type": "step",
             "status": "start",
@@ -257,12 +264,38 @@ def _process_job_with_sse(
             "total": total_steps
         })
         
+        # Calculate processing time
+        processing_time = time.time() - processing_start_time if processing_start_time else 0.0
+        
+        # Collect GPU info
+        gpu_device_name = None
+        gpu_peak_vram_gb = None
+        if torch.cuda.is_available():
+            try:
+                gpu_device_name = torch.cuda.get_device_name(0)
+                gpu_peak_vram_gb = round(torch.cuda.max_memory_allocated() / 1e9, 2)
+            except Exception:
+                pass
+        
+        # Build metadata object
+        metadata = {
+            "filename": original_filename or Path(audio_path).name,
+            "model": config.asr_model,
+            "duration": round(audio_duration, 2),
+            "processing_time": round(processing_time, 2),
+            "gpu": {
+                "device_name": gpu_device_name,
+                "peak_vram_gb": gpu_peak_vram_gb
+            }
+        }
+        
         # Emit done event
         event_queue.put({
             "type": "done",
             "job_id": job_id,
             "transcript": transcript.model_dump(),
-            "paragraphs": Paragraph.render_for_display(paragraphs)
+            "paragraphs": Paragraph.render_for_display(paragraphs),
+            "metadata": metadata
         })
         
     except Exception as e:
@@ -413,7 +446,7 @@ async def upload(request: Request, file: UploadFile = File(...)):
     import threading
     thread = threading.Thread(
         target=_process_job_with_sse,
-        args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers),
+        args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers, file.filename),
         daemon=True
     )
     thread.start()

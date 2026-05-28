@@ -179,6 +179,84 @@ def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mo
 
 @patch("soundfile.read")
 @patch("api.diarization.diarize")
+@patch("api.asr.asr_only")
+@patch("api.asr.assemble_paragraphs")
+@patch("api.main._validate_audio_file", return_value=True)
+def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
+    """POST /api/upload with SSE done event includes metadata object with all required fields."""
+    from api.main import app
+    from api.models import Transcript, Segment
+    import numpy as np
+    import json
+    
+    client = TestClient(app)
+    
+    # Setup mocks for soundfile.read - return fake audio data (1 second)
+    mock_sf_read.return_value = (np.zeros(44100, dtype=np.float32), 44100)
+    
+    # Setup mocks for processing
+    mock_diarize.return_value = Transcript(segments=[])
+    mock_asr.return_value = Transcript(segments=[
+        Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")
+    ])
+    mock_assemble.return_value = []
+    
+    response = client.post(
+        "/api/upload",
+        files={"file": ("meeting.wav", b"fake-wav-data", "audio/wav")},
+        headers={"Accept": "text/event-stream"}
+    )
+    
+    assert response.status_code == 200
+    
+    # Read all events from the stream
+    events = []
+    for line in response.iter_lines():
+        if line:
+            line_str = line if isinstance(line, str) else line.decode('utf-8')
+            if line_str.startswith('data: '):
+                json_str = line_str[6:].strip()
+                try:
+                    events.append(json.loads(json_str))
+                except json.JSONDecodeError:
+                    pass
+    
+    # Check for done event
+    done_events = [e for e in events if e.get('type') == 'done']
+    assert len(done_events) == 1
+    done_event = done_events[0]
+    
+    # Check metadata is present
+    assert 'metadata' in done_event
+    metadata = done_event['metadata']
+    
+    # Check all required metadata fields
+    assert 'filename' in metadata
+    assert metadata['filename'] == "meeting.wav"
+    
+    assert 'model' in metadata
+    assert metadata['model'] == "openai/whisper-large-v3-turbo"
+    
+    assert 'duration' in metadata
+    assert isinstance(metadata['duration'], float)
+    assert metadata['duration'] > 0
+    
+    assert 'processing_time' in metadata
+    assert isinstance(metadata['processing_time'], float)
+    assert metadata['processing_time'] >= 0
+    
+    assert 'gpu' in metadata
+    assert 'device_name' in metadata['gpu']
+    assert 'peak_vram_gb' in metadata['gpu']
+    
+    # GPU fields should be null when CUDA is not available (in test environment)
+    # or populated when available
+    assert metadata['gpu']['device_name'] is None or isinstance(metadata['gpu']['device_name'], str)
+    assert metadata['gpu']['peak_vram_gb'] is None or isinstance(metadata['gpu']['peak_vram_gb'], float)
+
+
+@patch("soundfile.read")
+@patch("api.diarization.diarize")
 @patch("api.main._validate_audio_file", return_value=True)
 def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_diarize, mock_sf_read):
     """POST /api/upload with SSE and multi-speaker emits correct step labels."""
