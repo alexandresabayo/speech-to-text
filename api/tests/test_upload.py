@@ -210,6 +210,7 @@ def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mo
     assert len(done_events) == 1
     assert 'job_id' in done_events[0]
     assert 'transcript' in done_events[0]
+    assert 'paragraphs' in done_events[0]
 
 
 @patch("soundfile.read")
@@ -428,8 +429,9 @@ def test_upload_sse_chunk_failure_emits_error_with_partial(mock_validate, mock_a
         assert len(chunk_events) == 1
         assert chunk_events[0]['current'] == 0
         
-        # Check we got an error event with partial_transcript
+        # Check we got an error event with partial_transcript and job_id
         error_events = [e for e in events if e.get('type') == 'error']
         assert len(error_events) == 1
+        assert 'job_id' in error_events[0]
         assert 'partial_transcript' in error_events[0]
         assert error_events[0]['partial_transcript'] is not None

@@ -12,6 +12,7 @@ const transcript = ref(null)
 const jobId = ref(null)
 const isProcessing = ref(false)
 const error = ref(null)
+const partialTranscript = ref(null)
 const currentStep = ref(null)
 const currentStepLabel = ref(null)
 const stepProgress = ref(null)
@@ -70,6 +71,7 @@ function updatePageTitle() {
 async function handleFileDropped(file) {
   isProcessing.value = true
   error.value = null
+  partialTranscript.value = null
   transcript.value = null
   currentStep.value = null
   currentStepLabel.value = null
@@ -158,7 +160,11 @@ async function handleFileDropped(file) {
                 return // Exit the processing loop
               } else if (eventData.type === 'error') {
                 jobId.value = eventData.job_id
-                throw new Error(eventData.message || 'Processing error')
+                error.value = eventData.message || 'Processing error'
+                partialTranscript.value = eventData.partial_transcript || null
+                isProcessing.value = false
+                document.title = 'Transcription App'
+                return // Exit the processing loop
               }
             } catch (e) {
               console.error('Failed to parse SSE event:', e)
@@ -293,7 +299,7 @@ async function pollJobWithIntermediateResults(jobId, onUpdate) {
       {{ combinedProgress || 'Processing...' }}
     </div>
     <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
-    
-    <ResultState v-if="transcript" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
+    <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
+    <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
   </div>
 </template>
