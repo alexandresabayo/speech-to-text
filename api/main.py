@@ -3,9 +3,14 @@
 import sys
 import os
 import uuid
+import queue
+import json
+import asyncio
 from pathlib import Path
+from typing import AsyncGenerator
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 
 import warnings
 warnings.filterwarnings("ignore")
@@ -48,6 +53,210 @@ ALLOWED_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
 
 # Audio directory - resolved at runtime
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
+
+
+def _format_sse_event(data: dict) -> str:
+    """Format a dictionary as an SSE event.
+    
+    SSE format: "data: <json>\n\n"
+    
+    Args:
+        data: Dictionary to send as event payload
+        
+    Returns:
+        Formatted SSE event string
+    """
+    return f"data: {json.dumps(data)}\n\n"
+
+
+def _get_step_labels(num_speakers: int) -> list[str]:
+    """Get step labels based on speaker count.
+    
+    Args:
+        num_speakers: Number of speakers (1 or more)
+        
+    Returns:
+        List of 3 step labels
+    """
+    if num_speakers > 1:
+        return ["Speaker diarization", "Transcribing", "Assembling transcript"]
+    else:
+        return ["Analyzing audio", "Transcribing", "Assembling transcript"]
+
+
+async def _event_stream_generator(event_queue: queue.Queue) -> AsyncGenerator[str, None]:
+    """Async generator that yields events from a queue.
+    
+    Bridges between sync processing (which puts events in queue) and
+    async SSE streaming (which yields events to client).
+    
+    Args:
+        event_queue: Queue containing event dictionaries
+        
+    Yields:
+        Formatted SSE event strings
+    """
+    while True:
+        try:
+            # Get next event from queue (non-blocking for async)
+            # Use asyncio.to_thread to avoid blocking the event loop
+            event = await asyncio.to_thread(event_queue.get)
+            if event is None:
+                # Sentinel value to signal end of stream
+                break
+            yield _format_sse_event(event)
+        except queue.Empty:
+            # No more events, end stream
+            break
+        except Exception:
+            # Any other error, end stream
+            break
+
+
+def _process_job_with_sse(
+    job_id: str,
+    audio_path: str,
+    event_queue: queue.Queue,
+    num_speakers: int = 2
+) -> None:
+    """Process a job and emit SSE events to the provided queue.
+    
+    This is the SSE-enabled version that emits step start/complete events
+    instead of updating JobRepository state.
+    
+    Args:
+        job_id: The job ID (for reference, not used for state)
+        audio_path: Path to the audio file to transcribe
+        event_queue: Queue to send SSE events to
+        num_speakers: Number of expected speakers
+    """
+    from api.asr import asr_only, assemble_paragraphs
+    from api.diarization import diarize
+    from api.models import Paragraph
+    import soundfile as sf
+    import gc
+    import torch
+    
+    step_labels = _get_step_labels(num_speakers)
+    total_steps = 3
+    
+    try:
+        # Load audio once upfront
+        array, sr = sf.read(str(audio_path), dtype="float32", always_2d=False)
+        if array.ndim == 2:
+            array = array.mean(axis=1)
+        audio_duration = len(array) / sr
+        
+        # Emit step 1 start
+        event_queue.put({
+            "type": "step",
+            "status": "start",
+            "step": 1,
+            "total": total_steps,
+            "label": step_labels[0]
+        })
+        
+        # Step 1: Diarization (if multiple speakers)
+        diarization_segments = []
+        if num_speakers > 1:
+            try:
+                diarization_result = diarize(audio_path, num_speakers=num_speakers)
+                diarization_segments = [
+                    (seg.start, seg.end, seg.speaker)
+                    for seg in diarization_result.segments
+                ]
+            except Exception as e:
+                # Diarization failed - emit error event
+                event_queue.put({
+                    "type": "error",
+                    "job_id": job_id,
+                    "message": f"Diarization failed: {e}",
+                    "partial_transcript": None
+                })
+                event_queue.put(None)  # Signal end
+                return
+        
+        # Emit step 1 complete
+        event_queue.put({
+            "type": "step",
+            "status": "complete",
+            "step": 1,
+            "total": total_steps
+        })
+        
+        # Emit step 2 start
+        event_queue.put({
+            "type": "step",
+            "status": "start",
+            "step": 2,
+            "total": total_steps,
+            "label": step_labels[1]
+        })
+        
+        # Step 2: ASR
+        from api.models import JobConfiguration
+        config = JobConfiguration(
+            asr_model="openai/whisper-large-v3-turbo",
+            language="english",
+            num_speakers=num_speakers
+        )
+        transcript = asr_only(
+            audio_path,
+            config=config,
+            diarization_segments=diarization_segments if num_speakers > 1 else None
+        )
+        
+        # Emit step 2 complete
+        event_queue.put({
+            "type": "step",
+            "status": "complete",
+            "step": 2,
+            "total": total_steps
+        })
+        
+        # Emit step 3 start
+        event_queue.put({
+            "type": "step",
+            "status": "start",
+            "step": 3,
+            "total": total_steps,
+            "label": step_labels[2]
+        })
+        
+        # Step 3: Assemble paragraphs
+        paragraphs = assemble_paragraphs(transcript.segments)
+        
+        # Emit step 3 complete
+        event_queue.put({
+            "type": "step",
+            "status": "complete",
+            "step": 3,
+            "total": total_steps
+        })
+        
+        # Emit done event
+        event_queue.put({
+            "type": "done",
+            "job_id": job_id,
+            "transcript": transcript.model_dump(),
+            "paragraphs": Paragraph.render_for_display(paragraphs)
+        })
+        
+    except Exception as e:
+        # Emit error event
+        event_queue.put({
+            "type": "error",
+            "job_id": job_id,
+            "message": str(e),
+            "partial_transcript": None
+        })
+    finally:
+        # Clean up
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        # Signal end of stream
+        event_queue.put(None)
 
 
 def _validate_audio_file(filename: str) -> bool:
@@ -202,13 +411,27 @@ def health(full: bool = False):
 
 
 @app.post("/api/upload")
-def upload(file: UploadFile = File(...)):
-    """Accept audio file upload, create a Job, and return job_id.
+async def upload(request: Request, file: UploadFile = File(...)):
+    """Accept audio file upload and process.
     
-    The job starts in 'pending' status. Processing runs in a background thread
-    to avoid blocking the upload response, which would cause timeouts for long audio files.
+    When client sends Accept: text/event-stream header, returns an SSE stream
+    with step progress events. Otherwise, returns job_id and processes in background.
+    
+    For SSE mode:
+    - Returns Content-Type: text/event-stream
+    - Emits step start/complete events for 3 processing steps
+    - Emits done/error events on completion/failure
+    
+    For non-SSE mode (legacy):
+    - Returns job_id immediately
+    - Processing runs in background thread
+    - Use /api/jobs/:id/status and /api/jobs/:id/result for progress
     """
-    # Validate file extension first (fast check)
+    # Check if client wants SSE streaming
+    accept_header = request.headers.get("accept", "")
+    use_sse = "text/event-stream" in accept_header
+    
+    # Validate file extension first (fast check) - before any SSE
     if Path(file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -216,7 +439,7 @@ def upload(file: UploadFile = File(...)):
         )
     
     # Read the uploaded file content into memory
-    file_content = file.file.read()
+    file_content = await file.read()
     
     # If empty, reject
     if not file_content:
@@ -254,7 +477,27 @@ def upload(file: UploadFile = File(...)):
     with open(audio_path, "wb") as f:
         f.write(file_content)
     
-    # Create Job via repository with default configuration
+    # If client wants SSE streaming
+    if use_sse:
+        # Create event queue for SSE streaming
+        event_queue: queue.Queue = queue.Queue()
+        
+        # Start processing in a background thread that will put events in the queue
+        import threading
+        thread = threading.Thread(
+            target=_process_job_with_sse,
+            args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers),
+            daemon=True
+        )
+        thread.start()
+        
+        # Return SSE streaming response
+        return StreamingResponse(
+            _event_stream_generator(event_queue),
+            media_type="text/event-stream"
+        )
+    
+    # Legacy non-SSE mode: Create Job via repository with default configuration
     # Note: We use the generated job_id string to create a JobId, then store with that ID
     from api.models import JobId
     job_id_typed = JobId(job_id)

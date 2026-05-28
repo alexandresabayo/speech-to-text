@@ -30,6 +30,7 @@ class JobStage(Enum):
     UPLOADING = "uploading"
     DIARIZING = "diarizing"
     TRANSCRIBING = "transcribing"
+    ASSEMBLING = "assembling"
 
 
 class JobConfiguration(BaseModel):
