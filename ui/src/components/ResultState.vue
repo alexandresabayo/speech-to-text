@@ -22,25 +22,14 @@ import { ref, watch } from 'vue'
 
 const paragraphsRef = ref(null)
 
-// If paragraphs are provided via prop (SSE mode), use them directly
-// Otherwise fall back to fetching from API (legacy polling mode)
+// Use paragraphs provided via prop from SSE mode
 watch(() => props.paragraphs, (p) => {
   if (p) {
     paragraphsRef.value = p
   }
 }, { immediate: true })
 
-watch(() => props.transcript, async (newTranscript) => {
-  if (newTranscript?.segments?.length > 0 && !props.paragraphs) {
-    // Only fetch if we don't already have paragraphs from SSE
-    const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
-    const response = await fetch(`${API_HOST}/api/jobs/${props.jobId}/paragraphs`)
-    if (response.ok) {
-      const data = await response.json()
-      paragraphsRef.value = data.paragraphs
-    }
-  }
-}, { immediate: true })
+
 
 // Handle partial transcript from error events
 watch(() => props.partialTranscript, (pt) => {

@@ -172,22 +172,6 @@ async function handleFileDropped(file) {
           }
         }
       }
-    } else {
-      // Fallback to legacy polling mode
-      const uploadData = await response.json()
-      jobId.value = uploadData.job_id
-      
-      // Poll for completion (legacy mode)
-      await pollJobWithIntermediateResults(uploadData.job_id, (intermediateTranscript) => {
-        transcript.value = intermediateTranscript
-      })
-      
-      const resultResponse = await fetch(`${API_BASE}/jobs/${uploadData.job_id}/result`)
-      if (!resultResponse.ok) {
-        throw new Error('Failed to get transcript')
-      }
-      
-      transcript.value = await resultResponse.json()
     }
   } catch (err) {
     error.value = err.message
@@ -198,94 +182,9 @@ async function handleFileDropped(file) {
   }
 }
 
-async function pollJobStatus(jobId) {
-  return new Promise((resolve, reject) => {
-    const interval = setInterval(async () => {
-      try {
-        const statusResponse = await fetch(`${API_BASE}/jobs/${jobId}/status`)
-        if (!statusResponse.ok) {
-          clearInterval(interval)
-          reject(new Error('Job not found'))
-          return
-        }
-        
-        const statusData = await statusResponse.json()
-        
-        // Update current stage for progress tracking (004-c)
-        if (statusData.current_stage) {
-          currentStep.value = statusData.current_stage
-        }
-        
-        if (statusData.status === 'completed') {
-          clearInterval(interval)
-          currentStep.value = null
-          resolve(jobId)
-        } else if (statusData.status === 'failed') {
-          clearInterval(interval)
-          currentStep.value = null
-          // Use server error message if available, otherwise generic (004-a)
-          const errorMsg = statusData.error || 'Job failed'
-          reject(new Error(errorMsg))
-        }
-        // For 'pending' or 'processing', continue polling
-      } catch (err) {
-        clearInterval(interval)
-        currentStep.value = null
-        reject(err)
-      }
-    }, 1000) // Poll every 1 second
-  })
-}
 
-async function pollJobWithIntermediateResults(jobId, onUpdate) {
-  // Poll job status and call onUpdate with intermediate transcript results
-  return new Promise((resolve, reject) => {
-    const interval = setInterval(async () => {
-      try {
-        const statusResponse = await fetch(`${API_BASE}/jobs/${jobId}/status`)
-        if (!statusResponse.ok) {
-          clearInterval(interval)
-          reject(new Error('Job not found'))
-          return
-        }
-        
-        const statusData = await statusResponse.json()
-        
-        if (statusData.status === 'completed') {
-          clearInterval(interval)
-          currentStep.value = null
-          resolve(jobId)
-        } else if (statusData.status === 'failed') {
-          clearInterval(interval)
-          currentStep.value = null
-          const errorMsg = statusData.error || 'Job failed'
-          reject(new Error(errorMsg))
-        } else {
-          // Update current stage for progress tracking (004-c)
-          if (statusData.current_stage) {
-            currentStep.value = statusData.current_stage
-          }
-          
-          // Check for intermediate results (diarization-only transcript)
-          if (statusData.status === 'processing') {
-            const resultResponse = await fetch(`${API_BASE}/jobs/${jobId}/result`)
-            if (resultResponse.ok) {
-              const result = await resultResponse.json()
-              // Only update if we have segments (intermediate diarization result)
-              if (result && result.segments && result.segments.length > 0) {
-                onUpdate(result)
-              }
-            }
-          }
-        }
-      } catch (err) {
-        clearInterval(interval)
-        currentStep.value = null
-        reject(err)
-      }
-    }, 1000) // Poll every 1 second
-  })
-}
+
+
 </script>
 
 <template>

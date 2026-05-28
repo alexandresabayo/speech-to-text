@@ -35,11 +35,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# JobRepository for job lifecycle management
-from api.jobs import JobRepository
-from api.models import JobConfiguration, JobStatus
-
-_job_repository = JobRepository()
+# Import JobConfiguration for default config
+from api.models import JobConfiguration
 
 # Default job configuration (hardcoded per PRD #009, Option D)
 _DEFAULT_JOB_CONFIG = JobConfiguration(
@@ -120,9 +117,6 @@ def _process_job_with_sse(
     num_speakers: int = 2
 ) -> None:
     """Process a job and emit SSE events to the provided queue.
-    
-    This is the SSE-enabled version that emits step start/complete events
-    instead of updating JobRepository state.
     
     Args:
         job_id: The job ID (for reference, not used for state)
@@ -328,92 +322,7 @@ def _validate_audio_file(filename: str) -> bool:
         return False
 
 
-def _process_job(job_id: str, audio_path: str) -> None:
-    """Process a job by transcribing the audio file in two phases.
-    
-    Phase 1: Diarization - detect speaker segments, display intermediate results
-    Phase 2: ASR - transcribe audio with speaker labels from diarization
-    
-    This provides user visibility into progress and reduces peak VRAM usage
-    by running diarization before ASR pipeline is created.
-    
-    Args:
-        job_id: The job ID to process
-        audio_path: Path to the audio file to transcribe
-    """
-    from api.asr import asr_only, transcribe
-    from api.diarization import diarize
-    from api.models import JobId, JobStage, JobConfiguration
-    import gc
-    import torch
-    
-    # Convert string job_id to JobId type
-    job_id_typed = JobId(job_id)
-    job = _job_repository.get(job_id_typed)
-    
-    if job is None:
-        return
-    
-    try:
-        # Update status to processing
-        job.status = JobStatus.PROCESSING
-        _job_repository.update(job)
-        
-        # Phase 1: Diarization first (if multiple speakers) - 004-c
-        if job.config.num_speakers > 1:
-            job.current_stage = JobStage.DIARIZING
-            _job_repository.update(job)
-            
-            try:
-                diarization_result = diarize(audio_path, num_speakers=job.config.num_speakers)
-                # Store intermediate diarization-only result for UI display
-                # Speaker segments without text - temporary state
-                job.transcript = diarization_result
-                job.current_stage = JobStage.TRANSCRIBING
-                _job_repository.update(job)
-            except Exception as e:
-                job.status = JobStatus.FAILED
-                job.error = f"Diarization failed: {e}"
-                job.transcript = None
-                job.current_stage = None
-                _job_repository.update(job)
-                return
-            
-            # Extract segments for ASR
-            diarization_segments = [
-                (seg.start, seg.end, seg.speaker)
-                for seg in diarization_result.segments
-            ]
-            
-            # Phase 2: ASR with pre-computed diarization segments
-            transcript = asr_only(
-                audio_path, 
-                config=job.config, 
-                diarization_segments=diarization_segments
-            )
-        else:
-            # Single speaker - no diarization needed
-            job.current_stage = JobStage.TRANSCRIBING
-            _job_repository.update(job)
-            transcript = asr_only(audio_path, config=job.config)
-        
-        # Update job with final result
-        job.status = JobStatus.COMPLETED
-        job.transcript = transcript
-        job.error = None
-        job.current_stage = None
-        _job_repository.update(job)
-    except Exception as e:
-        job.status = JobStatus.FAILED
-        job.error = str(e)
-        job.transcript = None
-        job.current_stage = None
-        _job_repository.update(job)
-    finally:
-        # Safety net: ensure CUDA cache is cleared even on exception (004-b)
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+
 
 
 @app.get("/api/health")
@@ -441,26 +350,17 @@ def health(full: bool = False):
 
 @app.post("/api/upload")
 async def upload(request: Request, file: UploadFile = File(...)):
-    """Accept audio file upload and process.
+    """Accept audio file upload and process with SSE streaming.
     
-    When client sends Accept: text/event-stream header, returns an SSE stream
-    with step progress events. Otherwise, returns job_id and processes in background.
+    Returns an SSE stream with step progress events and final results.
     
-    For SSE mode:
     - Returns Content-Type: text/event-stream
     - Emits step start/complete events for 3 processing steps
-    - Emits done/error events on completion/failure
-    
-    For non-SSE mode (legacy):
-    - Returns job_id immediately
-    - Processing runs in background thread
-    - Use /api/jobs/:id/status and /api/jobs/:id/result for progress
+    - Emits chunk events during transcription for progress tracking
+    - Emits done event with transcript and paragraphs on completion
+    - Emits error event with partial transcript on failure
     """
-    # Check if client wants SSE streaming
-    accept_header = request.headers.get("accept", "")
-    use_sse = "text/event-stream" in accept_header
-    
-    # Validate file extension first (fast check) - before any SSE
+    # Validate file extension first (fast check)
     if Path(file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -506,105 +406,23 @@ async def upload(request: Request, file: UploadFile = File(...)):
     with open(audio_path, "wb") as f:
         f.write(file_content)
     
-    # If client wants SSE streaming
-    if use_sse:
-        # Create event queue for SSE streaming
-        event_queue: queue.Queue = queue.Queue()
-        
-        # Start processing in a background thread that will put events in the queue
-        import threading
-        thread = threading.Thread(
-            target=_process_job_with_sse,
-            args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers),
-            daemon=True
-        )
-        thread.start()
-        
-        # Return SSE streaming response
-        return StreamingResponse(
-            _event_stream_generator(event_queue),
-            media_type="text/event-stream"
-        )
+    # Create event queue for SSE streaming
+    event_queue: queue.Queue = queue.Queue()
     
-    # Legacy non-SSE mode: Create Job via repository with default configuration
-    # Note: We use the generated job_id string to create a JobId, then store with that ID
-    from api.models import JobId
-    job_id_typed = JobId(job_id)
-    # Manually create and store the job to use our pre-generated ID
-    from api.models import Job, JobStatus
-    job = Job(
-        id=job_id_typed,
-        audio_path=audio_path,
-        config=_DEFAULT_JOB_CONFIG,
-        status=JobStatus.PENDING,
-    )
-    _job_repository._store[job_id_typed] = job
-    
-    # Start processing in a background thread to avoid blocking the response
-    # This prevents uvicorn from dropping the connection due to long processing times
+    # Start processing in a background thread that will put events in the queue
     import threading
     thread = threading.Thread(
-        target=_process_job,
-        args=(job_id, str(audio_path)),
-        daemon=True  # Daemon thread won't prevent process exit
+        target=_process_job_with_sse,
+        args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers),
+        daemon=True
     )
     thread.start()
     
-    return {"job_id": job_id}
+    # Return SSE streaming response
+    return StreamingResponse(
+        _event_stream_generator(event_queue),
+        media_type="text/event-stream"
+    )
 
 
-@app.get("/api/jobs/{job_id}/status")
-def get_job_status(job_id: str):
-    """Return current status of a job with error details and progress stage."""
-    from api.models import JobId
-    job = _job_repository.get(JobId(job_id))
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
-    
-    response = {"status": job.status.value}
-    # Include error details when job failed for better visibility (004-a)
-    if job.status.value == "failed" and job.error:
-        response["error"] = job.error
-    # Include current stage for progress tracking (004-c)
-    if job.current_stage:
-        response["current_stage"] = job.current_stage.value
-    return response
 
-
-@app.get("/api/jobs/{job_id}/result")
-def get_job_result(job_id: str):
-    """Return Transcript for a job - final or intermediate (diarization-only).
-    
-    Returns intermediate diarization results (segments without text) during processing,
-    and final ASR+Diarization results when completed.
-    """
-    from api.models import JobId, JobStatus
-    job = _job_repository.get(JobId(job_id))
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
-    
-    # Return transcript if available (final or intermediate)
-    # Intermediate results: diarization-only transcript (segments with empty text)
-    # Final results: ASR+Diarization transcript (segments with text)
-    if job.transcript:
-        return job.transcript
-    
-    # Job exists but no transcript yet
-    raise HTTPException(status_code=400, detail="No transcript available yet")
-
-
-@app.get("/api/jobs/{job_id}/paragraphs")
-def get_job_paragraphs(job_id: str):
-    """Return paragraph-formatted transcript for display."""
-    from api.models import JobId, Paragraph
-    from api.asr import assemble_paragraphs
-    
-    job = _job_repository.get(JobId(job_id))
-    if job is None:
-        raise HTTPException(status_code=404, detail="Job not found")
-    
-    if not job.transcript or not job.transcript.segments:
-        raise HTTPException(status_code=400, detail="No transcript available yet")
-    
-    paragraphs = assemble_paragraphs(job.transcript.segments)
-    return {"paragraphs": Paragraph.render_for_display(paragraphs)}
