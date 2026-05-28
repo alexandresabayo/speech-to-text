@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import ConnectivityStatus from './components/ConnectivityStatus.vue'
 import DropZone from './components/DropZone.vue'
+import InfoPanel from './components/InfoPanel.vue'
 import ResultState from './components/ResultState.vue'
 
 // Default to localhost for local development
@@ -10,6 +11,7 @@ const API_BASE = `${API_HOST}/api`
 
 const transcript = ref(null)
 const jobId = ref(null)
+const metadata = ref(null)
 const isProcessing = ref(false)
 const error = ref(null)
 const partialTranscript = ref(null)
@@ -21,6 +23,7 @@ const totalChunks = ref(null)
 const chunkElapsed = ref(null)
 const chunkDuration = ref(null)
 const paragraphs = ref(null)
+const displayNames = ref({})
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
@@ -73,6 +76,7 @@ async function handleFileDropped(file) {
   error.value = null
   partialTranscript.value = null
   transcript.value = null
+  metadata.value = null
   currentStep.value = null
   currentStepLabel.value = null
   stepProgress.value = null
@@ -81,6 +85,7 @@ async function handleFileDropped(file) {
   chunkElapsed.value = null
   chunkDuration.value = null
   paragraphs.value = null
+  displayNames.value = {}
   // Reset page title
   document.title = 'Transcription App'
 
@@ -150,11 +155,28 @@ async function handleFileDropped(file) {
               } else if (eventData.type === 'done') {
                 jobId.value = eventData.job_id
                 transcript.value = eventData.transcript
+                metadata.value = eventData.metadata || null
                 // In SSE mode, paragraphs are included in the done event
                 if (eventData.paragraphs) {
                   // Store paragraphs separately for ResultState
                   paragraphs.value = eventData.paragraphs
                 }
+                // Build display names from transcript segments
+                const uniqueSpeakers = new Set()
+                if (transcript.value && transcript.value.segments) {
+                  transcript.value.segments.forEach(seg => {
+                    if (seg.speaker) {
+                      uniqueSpeakers.add(seg.speaker)
+                    }
+                  })
+                }
+                // Create display names: SPEAKER_00 -> Speaker 1, etc.
+                const newDisplayNames = {}
+                const speakerList = Array.from(uniqueSpeakers).sort()
+                speakerList.forEach((speaker, idx) => {
+                  newDisplayNames[speaker] = `Speaker ${idx + 1}`
+                })
+                displayNames.value = newDisplayNames
                 isProcessing.value = false
                 document.title = 'Transcription App'
                 return // Exit the processing loop
@@ -198,6 +220,17 @@ async function handleFileDropped(file) {
       {{ combinedProgress || 'Processing...' }}
     </div>
     <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
+    
+    <!-- InfoPanel - shown when transcript exists -->
+    <InfoPanel 
+      v-if="transcript && !error && metadata" 
+      :metadata="metadata" 
+      :displayNames="displayNames" 
+      :transcript="transcript" 
+      :paragraphs="paragraphs"
+      data-testid="info-panel"
+    />
+    
     <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
     <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
   </div>
