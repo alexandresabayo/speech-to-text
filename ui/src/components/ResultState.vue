@@ -7,20 +7,33 @@ const props = defineProps({
   transcript: {
     type: Object,
     default: null
+  },
+  paragraphs: {
+    type: String,
+    default: null
   }
 })
 
 import { ref, watch } from 'vue'
 
-const paragraphs = ref(null)
+const paragraphsRef = ref(null)
+
+// If paragraphs are provided via prop (SSE mode), use them directly
+// Otherwise fall back to fetching from API (legacy polling mode)
+watch(() => props.paragraphs, (p) => {
+  if (p) {
+    paragraphsRef.value = p
+  }
+}, { immediate: true })
 
 watch(() => props.transcript, async (newTranscript) => {
-  if (newTranscript?.segments?.length > 0) {
+  if (newTranscript?.segments?.length > 0 && !props.paragraphs) {
+    // Only fetch if we don't already have paragraphs from SSE
     const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
     const response = await fetch(`${API_HOST}/api/jobs/${props.jobId}/paragraphs`)
     if (response.ok) {
       const data = await response.json()
-      paragraphs.value = data.paragraphs
+      paragraphsRef.value = data.paragraphs
     }
   }
 }, { immediate: true })
@@ -29,9 +42,9 @@ watch(() => props.transcript, async (newTranscript) => {
 <template>
   <div data-testid="result-state">
     <h2>Transcript</h2>
-    <div v-if="paragraphs" data-testid="paragraphs">
+    <div v-if="paragraphsRef" data-testid="paragraphs">
       <div 
-        v-for="(para, index) in paragraphs.split('\n')" 
+        v-for="(para, index) in paragraphsRef.split('\n')" 
         :key="index"
         style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
         v-html="para"

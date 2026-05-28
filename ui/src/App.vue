@@ -19,6 +19,7 @@ const currentChunk = ref(null)
 const totalChunks = ref(null)
 const chunkElapsed = ref(null)
 const chunkDuration = ref(null)
+const paragraphs = ref(null)
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
@@ -77,6 +78,7 @@ async function handleFileDropped(file) {
   totalChunks.value = null
   chunkElapsed.value = null
   chunkDuration.value = null
+  paragraphs.value = null
   // Reset page title
   document.title = 'Transcription App'
 
@@ -107,7 +109,7 @@ async function handleFileDropped(file) {
     }
     
     // Check if we got SSE stream
-    if (response.headers.get('content-type') === 'text/event-stream') {
+    if (response.headers.get('content-type')?.includes('text/event-stream')) {
       // Use SSE streaming
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
@@ -146,6 +148,11 @@ async function handleFileDropped(file) {
               } else if (eventData.type === 'done') {
                 jobId.value = eventData.job_id
                 transcript.value = eventData.transcript
+                // In SSE mode, paragraphs are included in the done event
+                if (eventData.paragraphs) {
+                  // Store paragraphs separately for ResultState
+                  paragraphs.value = eventData.paragraphs
+                }
                 isProcessing.value = false
                 document.title = 'Transcription App'
                 return // Exit the processing loop
@@ -287,6 +294,6 @@ async function pollJobWithIntermediateResults(jobId, onUpdate) {
     </div>
     <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
     
-    <ResultState v-if="transcript" :jobId="jobId" :transcript="transcript" />
+    <ResultState v-if="transcript" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
   </div>
 </template>
