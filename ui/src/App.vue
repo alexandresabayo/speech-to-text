@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import ConnectivityStatus from './components/ConnectivityStatus.vue'
 import DropZone from './components/DropZone.vue'
 import ResultState from './components/ResultState.vue'
@@ -15,9 +15,55 @@ const error = ref(null)
 const currentStep = ref(null)
 const currentStepLabel = ref(null)
 const stepProgress = ref(null)
+const currentChunk = ref(null)
+const totalChunks = ref(null)
+const chunkElapsed = ref(null)
+const chunkDuration = ref(null)
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
+}
+
+function formatChunkDisplay(current, total, elapsed, duration) {
+  if (current === null || total === null) return null
+  const displayCurrent = current + 1
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60)
+    const secs = Math.floor(seconds % 60)
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+  return `chunk ${displayCurrent} / ${total} · ${formatTime(elapsed)} / ${formatTime(duration)}`
+}
+
+const combinedProgress = computed(() => {
+  const parts = []
+  if (stepProgress.value) {
+    parts.push(stepProgress.value)
+  }
+  const chunkDisplay = formatChunkDisplay(currentChunk.value, totalChunks.value, chunkElapsed.value, chunkDuration.value)
+  if (chunkDisplay) {
+    parts.push(chunkDisplay)
+  }
+  return parts.join(' — ')
+})
+
+function updatePageTitle() {
+  const parts = []
+  if (currentStep.value) {
+    parts.push(`Step ${currentStep.value}/3`)
+  }
+  if (currentChunk.value !== null && totalChunks.value) {
+    const displayCurrent = currentChunk.value + 1
+    const formatTime = (seconds) => {
+      const mins = Math.floor(seconds / 60)
+      const secs = Math.floor(seconds % 60)
+      return `${mins}:${secs.toString().padStart(2, '0')}`
+    }
+    parts.push(`chunk ${displayCurrent}/${totalChunks.value} · ${formatTime(chunkElapsed.value)} / ${formatTime(chunkDuration.value)}`)
+  }
+  if (parts.length > 0) {
+    document.title = `Transcribing: ${parts.join(' · ')}`
+  }
 }
 
 async function handleFileDropped(file) {
@@ -27,6 +73,12 @@ async function handleFileDropped(file) {
   currentStep.value = null
   currentStepLabel.value = null
   stepProgress.value = null
+  currentChunk.value = null
+  totalChunks.value = null
+  chunkElapsed.value = null
+  chunkDuration.value = null
+  // Reset page title
+  document.title = 'Transcription App'
 
   try {
     // Upload file with SSE streaming
@@ -84,10 +136,18 @@ async function handleFileDropped(file) {
                   eventData.total,
                   eventData.label
                 )
+                updatePageTitle()
+              } else if (eventData.type === 'chunk') {
+                currentChunk.value = eventData.current
+                totalChunks.value = eventData.total
+                chunkElapsed.value = eventData.elapsed
+                chunkDuration.value = eventData.duration
+                updatePageTitle()
               } else if (eventData.type === 'done') {
                 jobId.value = eventData.job_id
                 transcript.value = eventData.transcript
                 isProcessing.value = false
+                document.title = 'Transcription App'
                 return // Exit the processing loop
               } else if (eventData.type === 'error') {
                 jobId.value = eventData.job_id
@@ -223,7 +283,7 @@ async function pollJobWithIntermediateResults(jobId, onUpdate) {
     
     <div v-if="isProcessing" data-testid="processing-state">
       <span style="display: inline-block; margin-right: 8px;">🌀</span>
-      {{ stepProgress || 'Processing...' }}
+      {{ combinedProgress || 'Processing...' }}
     </div>
     <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
     

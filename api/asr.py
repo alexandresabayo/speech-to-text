@@ -11,11 +11,18 @@ to the system after each transcription in a single-user desktop environment.
 import gc
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, Callable
 
 import numpy as np
 import soundfile as sf
 import torch
+
+
+class ChunkProcessingError(RuntimeError):
+    """Exception raised when chunk processing fails, containing partial transcript."""
+    def __init__(self, message: str, partial_transcript: Any):
+        super().__init__(message)
+        self.partial_transcript = partial_transcript
 
 import sys
 import types
@@ -285,7 +292,8 @@ def asr_only(
     audio_path: str | Path,
     config: "JobConfiguration | None" = None,
     pipeline: Any = None,
-    diarization_segments: list[tuple[float, float, str]] | None = None
+    diarization_segments: Optional[list[tuple[float, float, str]]] = None,
+    chunk_callback: Optional[Callable[[int, int, float, float], None]] = None
 ) -> "Transcript":
     """Run ASR only on audio file with optional pre-computed diarization segments.
     
@@ -303,11 +311,16 @@ def asr_only(
         diarization_segments: Optional pre-computed diarization segments as 
             (start, end, speaker) tuples. If provided, these are used for speaker
             attribution instead of running diarization.
+        chunk_callback: Optional callback function called after each chunk is processed.
+            Signature: callback(current_chunk: int, total_chunks: int, elapsed: float, duration: float)
+            current_chunk is 0-based index, elapsed is audio position at start of chunk (seconds),
+            duration is total audio length (seconds).
         
     Returns:
         Transcript model with segments attributed to speakers
     """
     from api.models import JobConfiguration, Segment, Transcript
+    from math import ceil
     
     # Track whether we created the pipeline (so we know whether to unload it)
     pipeline_owned = False
@@ -331,25 +344,41 @@ def asr_only(
         chunk_length_s = 30
         chunk_samples = chunk_length_s * sr
         
+        # Calculate total chunks
+        total_chunks = ceil(len(array) / chunk_samples)
+        audio_duration = len(array) / sr
+        
         # Build transcript with speaker labels
         segment_models: list[Segment] = []
         
-        for chunk_start in range(0, len(array), chunk_samples):
+        for chunk_idx, chunk_start in enumerate(range(0, len(array), chunk_samples)):
             chunk_end = min(chunk_start + chunk_samples, len(array))
             chunk_array = array[chunk_start:chunk_end]
             offset_s = chunk_start / sr
             chunk_duration_s = (chunk_end - chunk_start) / sr
             
-            # Run ASR on this chunk - use sentence-level timestamps
-            result = pipeline(
-                {"array": chunk_array, "sampling_rate": sr},
-                generate_kwargs={
-                    "language": config.language,
-                    "task": "transcribe",
-                },
-                return_timestamps=True,
-                batch_size=16,
-            )
+            try:
+                # Run ASR on this chunk - use sentence-level timestamps
+                result = pipeline(
+                    {"array": chunk_array, "sampling_rate": sr},
+                    generate_kwargs={
+                        "language": config.language,
+                        "task": "transcribe",
+                    },
+                    return_timestamps=True,
+                    batch_size=16,
+                )
+            except Exception as e:
+                # Chunk processing failed - build partial transcript and raise
+                partial_transcript = Transcript(segments=segment_models)
+                raise ChunkProcessingError(
+                    f"Chunk {chunk_idx} processing failed: {e}",
+                    partial_transcript
+                )
+            
+            # Emit chunk progress event via callback
+            if chunk_callback is not None:
+                chunk_callback(chunk_idx, total_chunks, offset_s, audio_duration)
             
             for wc in result.get("chunks", []):
                 timestamp = wc.get("timestamp", (None, None))

@@ -184,6 +184,17 @@ def _process_job_with_sse(
             "total": total_steps
         })
         
+        # Define chunk callback for ASR
+        def chunk_callback(current: int, total: int, elapsed: float, duration: float):
+            """Emit chunk event to SSE stream."""
+            event_queue.put({
+                "type": "chunk",
+                "current": current,
+                "total": total,
+                "elapsed": round(elapsed, 2),
+                "duration": round(duration, 2)
+            })
+        
         # Emit step 2 start
         event_queue.put({
             "type": "step",
@@ -200,11 +211,29 @@ def _process_job_with_sse(
             language="english",
             num_speakers=num_speakers
         )
-        transcript = asr_only(
-            audio_path,
-            config=config,
-            diarization_segments=diarization_segments if num_speakers > 1 else None
-        )
+        
+        try:
+            transcript = asr_only(
+                audio_path,
+                config=config,
+                diarization_segments=diarization_segments if num_speakers > 1 else None,
+                chunk_callback=chunk_callback
+            )
+        except Exception as e:
+            # ASR failed at chunk level - emit error with partial transcript if available
+            from api.asr import ChunkProcessingError
+            partial_transcript = None
+            if isinstance(e, ChunkProcessingError):
+                partial_transcript = e.partial_transcript.model_dump() if e.partial_transcript else None
+            
+            event_queue.put({
+                "type": "error",
+                "job_id": job_id,
+                "message": str(e),
+                "partial_transcript": partial_transcript
+            })
+            event_queue.put(None)  # Signal end
+            return
         
         # Emit step 2 complete
         event_queue.put({
