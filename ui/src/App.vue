@@ -2,6 +2,7 @@
 import { ref, computed, provide, watch } from 'vue'
 import Topbar from './components/Topbar.vue'
 import DropZone from './components/DropZone.vue'
+import ProcessingState from './components/ProcessingState.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import ResultState from './components/ResultState.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
@@ -29,6 +30,13 @@ const totalChunks = ref(null)
 const chunkElapsed = ref(null)
 const chunkDuration = ref(null)
 const paragraphs = ref(null)
+
+// Processing settings (model, language, speakers)
+const processingSettings = ref({
+  model: null,
+  language: null,
+  speakers: null
+})
 
 // Create speaker display mapping and color assignment utilities
 const speakerDisplayMapping = ref(null)
@@ -244,11 +252,18 @@ async function handleFileDropped(file) {
         <DropZone @file-dropped="handleFileDropped" />
       </div>
       
-      <!-- Processing state: DropZone is hidden, show processing indicator -->
-      <div v-if="appState === 'processing'" class="processing-state" data-testid="processing-state">
-        <span class="spinner">🌀</span>
-        {{ combinedProgress || 'Processing...' }}
-      </div>
+      <!-- Processing state: show ProcessingState component -->
+      <ProcessingState 
+        v-if="appState === 'processing'" 
+        :current-step="currentStep" 
+        :current-step-label="currentStepLabel" 
+        :current-chunk="currentChunk" 
+        :total-chunks="totalChunks" 
+        :chunk-elapsed="chunkElapsed" 
+        :chunk-duration="chunkDuration" 
+        :settings="processingSettings"
+        data-testid="processing-state"
+      />
       
       <!-- Result state: two-column layout -->
       <div v-if="appState === 'result'" class="result-layout">
