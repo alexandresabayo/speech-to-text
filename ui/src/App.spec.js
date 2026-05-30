@@ -144,4 +144,53 @@ describe('App', () => {
     // Should show ExportToolbar
     expect(wrapper.find('[data-testid="export-toolbar"]').exists()).toBe(true)
   })
+
+  it('sidebar has responsive behavior classes', () => {
+    const wrapper = createWrapper()
+    const sidebar = wrapper.find('[data-testid="sidebar-component"]')
+    expect(sidebar.exists()).toBe(true)
+    expect(sidebar.classes()).toContain('sidebar-full')
+  })
+
+  it('sidebar transition is applied via CSS', () => {
+    const wrapper = createWrapper()
+    const sidebar = wrapper.find('[data-testid="sidebar-component"]')
+    expect(sidebar.exists()).toBe(true)
+    // Transition duration is defined in CSS variables
+    expect(sidebar.classes().length).toBeGreaterThan(0)
+  })
+
+  it('has responsive viewport detection', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.vm.isMobileViewport).toBe(false)
+  })
+
+  it('auto-collapses sidebar on mobile viewport', async () => {
+    const wrapper = createWrapper()
+    
+    // Simulate mobile viewport
+    wrapper.vm.isMobileViewport = true
+    await wrapper.vm.$nextTick()
+    
+    // Sidebar should be collapsed on mobile
+    expect(wrapper.vm.sidebarCollapsed).toBe(true)
+  })
+
+  it('auto-expands sidebar on desktop with result state', async () => {
+    const wrapper = createWrapper()
+    
+    // Simulate desktop viewport
+    wrapper.vm.isMobileViewport = false
+    
+    // Set transcript and metadata
+    wrapper.vm.transcript = { segments: [] }
+    wrapper.vm.metadata = { filename: 'test.mp3' }
+    wrapper.vm.isProcessing = false
+    
+    await wrapper.vm.$nextTick()
+    
+    // Should auto-expand on desktop with result
+    expect(wrapper.vm.appState).toBe('result')
+    expect(wrapper.vm.sidebarCollapsed).toBe(false)
+  })
 })

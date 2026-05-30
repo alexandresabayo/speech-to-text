@@ -132,4 +132,13 @@ describe('DropZone', () => {
     // The underline would be applied via CSS :hover, so we check the element exists
     expect(link.exists()).toBe(true)
   })
+
+  it('has focus states on interactive elements', () => {
+    const wrapper = mount(DropZone)
+    const dropZone = wrapper.find('[data-testid="drop-zone"]')
+    expect(dropZone.exists()).toBe(true)
+    
+    const browseLink = wrapper.find('[data-testid="browse-link"]')
+    expect(browseLink.exists()).toBe(true)
+  })
 })

@@ -115,7 +115,7 @@ const chunkDisplay = computed(() => {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 4px;
+  gap: var(--s1);
   height: 48px;
 }
 
@@ -198,7 +198,7 @@ const chunkDisplay = computed(() => {
 
 .progress-bar-fill {
   height: 100%;
-  background-color: #4a6b4d;
+  background-color: var(--accent);
   transition: width 300ms ease;
 }
 

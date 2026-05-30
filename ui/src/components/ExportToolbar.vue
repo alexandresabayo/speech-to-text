@@ -220,15 +220,15 @@ function handleDownload() {
   color: var(--text);
   border: 1px solid var(--border);
   font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 3px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-sm);
 }
 
 .copy-button {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-dim);
-  padding: 4px 8px;
+  padding: var(--s1) var(--s2);
   cursor: pointer;
 }
 
@@ -242,15 +242,30 @@ function handleDownload() {
   color: var(--text);
 }
 
+.copy-button:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
 .download-button {
   background: var(--accent);
   color: var(--accent-fg);
   border: none;
-  padding: 4px 8px;
+  padding: var(--s1) var(--s2);
   cursor: pointer;
 }
 
 .download-button:hover {
   background: #4a6b4d;
+}
+
+.download-button:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
+.format-select:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
 }
 </style>

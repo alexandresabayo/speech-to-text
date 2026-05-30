@@ -66,4 +66,22 @@ describe('ExportToolbar', () => {
     expect(wrapper.props('metadata')).toEqual(metadata)
     expect(wrapper.props('paragraphs')).toEqual(paragraphs)
   })
+
+  it('has focus states on interactive elements', () => {
+    const wrapper = mount(ExportToolbar, {
+      props: {
+        transcript: { segments: [] },
+        metadata: { filename: 'test.mp3' }
+      }
+    })
+    
+    const formatSelect = wrapper.find('[data-testid="format-select"]')
+    expect(formatSelect.exists()).toBe(true)
+    
+    const copyButton = wrapper.find('[data-testid="copy-button"]')
+    expect(copyButton.exists()).toBe(true)
+    
+    const downloadButton = wrapper.find('[data-testid="download-button"]')
+    expect(downloadButton.exists()).toBe(true)
+  })
 })

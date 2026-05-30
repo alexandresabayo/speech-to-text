@@ -63,7 +63,8 @@ describe('SpeakerLabel', () => {
   it('has hover underline and text color on speaker name span', async () => {
     const wrapper = createWrapper()
     const span = wrapper.find('.speaker-label span')
-    expect(span.attributes('style')).toContain('cursor: pointer')
+    expect(span.exists()).toBe(true)
+    expect(span.classes()).toContain('speaker-name')
   })
 
   it('enters edit mode on click', async () => {

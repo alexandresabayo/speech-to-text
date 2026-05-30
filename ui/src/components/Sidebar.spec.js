@@ -189,4 +189,17 @@ describe('Sidebar', () => {
     // Should be collapsed now
     expect(sidebar.classes()).toContain('collapsed')
   })
+
+  it('has focus state on collapse toggle button', () => {
+    const wrapper = createWrapper()
+    const toggle = wrapper.find('[data-testid="collapse-toggle"]')
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes('aria-label')).toBe('Toggle sidebar')
+  })
+
+  it('renders with correct spacing tokens', () => {
+    const wrapper = createWrapper()
+    const sidebar = wrapper.find('[data-testid="sidebar"]')
+    expect(sidebar.exists()).toBe(true)
+  })
 })

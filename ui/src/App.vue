@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, provide, watch } from 'vue'
+import { ref, computed, provide, watch, onMounted, onUnmounted } from 'vue'
 import Topbar from './components/Topbar.vue'
 import DropZone from './components/DropZone.vue'
 import ProcessingState from './components/ProcessingState.vue'
@@ -18,10 +18,37 @@ const API_BASE = `${API_HOST}/api`
 const appState = ref('empty')
 const sidebarCollapsed = ref(true)
 
-// Auto-expand sidebar when result state is active
+// Responsive: auto-collapse sidebar below 900px
+const isMobileViewport = ref(false)
+
+function checkViewport() {
+  isMobileViewport.value = window.innerWidth < 900
+  // Auto-collapse on mobile
+  if (isMobileViewport.value) {
+    sidebarCollapsed.value = true
+  }
+}
+
+onMounted(() => {
+  checkViewport()
+  window.addEventListener('resize', checkViewport)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', checkViewport)
+})
+
+// Auto-expand sidebar when result state is active (only on desktop)
 watch(() => appState.value, (newState) => {
-  if (newState === 'result' && metadata.value && transcript.value) {
+  if (newState === 'result' && metadata.value && transcript.value && !isMobileViewport.value) {
     sidebarCollapsed.value = false
+  }
+})
+
+// Also watch for viewport changes to adjust sidebar
+watch(() => isMobileViewport.value, (isMobile) => {
+  if (isMobile) {
+    sidebarCollapsed.value = true
   }
 })
 
@@ -336,7 +363,7 @@ async function handleFileDropped(file) {
   bottom: 0;
   width: 240px;
   z-index: 1;
-  transition: width var(--t-slide) ease;
+  transition: width var(--t-slide);
 }
 
 .sidebar-full.collapsed {
@@ -349,7 +376,7 @@ async function handleFileDropped(file) {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  transition: margin-left var(--t-slide) ease;
+  transition: margin-left var(--t-slide);
 }
 
 .main-area.sidebar-collapsed {

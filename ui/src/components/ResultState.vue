@@ -181,6 +181,12 @@ function isFirstOccurrence(speakerId, index) {
   margin: 0 calc(-1 * var(--s4));
 }
 
+/* Focus states for interactive elements within ResultState */
+.paragraph-row:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
 @keyframes fadeUp {
   from {
     opacity: 0;

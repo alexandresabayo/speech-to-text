@@ -92,4 +92,10 @@ onUnmounted(() => {
     opacity: 0.5;
   }
 }
+
+/* Focus state for keyboard navigation */
+.topbar:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: -2px;
+}
 </style>

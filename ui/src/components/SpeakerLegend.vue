@@ -64,19 +64,19 @@ function isFirstOccurrence(speakerId) {
 </script>
 
 <template>
-  <div data-testid="speaker-legend" style="font-size: 14px;">
-    <div v-if="getSpeakerIdsInOrder().length === 0" style="color: #888; font-style: italic;">
+  <div data-testid="speaker-legend" class="speaker-legend">
+    <div v-if="getSpeakerIdsInOrder().length === 0" class="no-speakers">
       No speakers found
     </div>
-    <div v-else>
+    <div v-else class="legend-list">
       <div
         v-for="speakerId in getSpeakerIdsInOrder()"
         :key="speakerId"
-        style="margin-bottom: 8px; display: flex; align-items: center;"
+        class="legend-item"
         data-testid="legend-item"
       >
         <div
-          style="width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; background-color: getSpeakerColor(speakerId);"
+          class="color-swatch"
           :style="{ backgroundColor: getSpeakerColor(speakerId) }"
         ></div>
         <SpeakerLabel
@@ -87,3 +87,32 @@ function isFirstOccurrence(speakerId) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.speaker-legend {
+  font-size: 14px;
+}
+
+.no-speakers {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.legend-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.legend-item {
+  margin-bottom: var(--s2);
+  display: flex;
+  align-items: center;
+}
+
+.color-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  margin-right: var(--s2);
+}
+</style>

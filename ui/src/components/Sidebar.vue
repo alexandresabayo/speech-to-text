@@ -172,9 +172,8 @@ function isFirstOccurrence(speakerId) {
       <button 
         data-testid="collapse-toggle"
         @click.stop="toggleCollapse"
-        style="position: absolute; bottom: 0; left: 0; width: 100%; padding: var(--s2); background: transparent; border: none; cursor: pointer; color: var(--text-muted); display: flex; justify-content: center; align-items: center; z-index: 2;"
-        @mouseover="$event.target.style.color = 'var(--text)'"
-        @mouseleave="$event.target.style.color = 'var(--text-muted)'"
+        class="collapse-toggle"
+        aria-label="Toggle sidebar"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M15 18l-6-6 6-6"/>
@@ -191,6 +190,7 @@ function isFirstOccurrence(speakerId) {
   background: var(--surface);
   border-right: 1px solid var(--border);
   overflow: hidden;
+  position: relative;
 }
 
 .sidebar-inner {
@@ -198,5 +198,31 @@ function isFirstOccurrence(speakerId) {
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.collapse-toggle {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: var(--s2);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2;
+  transition: color var(--t-fast);
+}
+
+.collapse-toggle:hover {
+  color: var(--text);
+}
+
+.collapse-toggle:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: -2px;
 }
 </style>

@@ -96,8 +96,13 @@ function triggerFileInput() {
 }
 
 .drop-zone:hover {
-  border: 1px dashed #4a6b4d;
+  border: 1px dashed var(--accent);
   background-color: rgba(57, 80, 59, 0.15);
+}
+
+.drop-zone:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
 }
 
 .drop-zone svg {
@@ -131,6 +136,11 @@ function triggerFileInput() {
   text-decoration: underline;
 }
 
+.browse-link:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
 .format-pills {
   display: flex;
   gap: var(--s2);
@@ -145,7 +155,7 @@ function triggerFileInput() {
   color: var(--text-muted);
   background-color: var(--surface);
   padding: var(--s1) var(--s2);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .hidden-file-input {

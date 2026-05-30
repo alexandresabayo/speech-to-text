@@ -93,11 +93,67 @@ function handleBlur() {
 }
 </script>
 
+<style scoped>
+.speaker-label {
+  display: inline;
+}
+
+.speaker-name {
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: lowercase;
+}
+
+.speaker-name:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
+.speaker-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: var(--s1);
+  vertical-align: middle;
+}
+
+.speaker-edit-input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--accent);
+  color: var(--text);
+  font: inherit;
+  padding: 0;
+  outline: none;
+  width: auto;
+  min-width: 60px;
+}
+
+.speaker-edit-input:focus {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+</style>
+
 <template>
   <span class="speaker-label" data-testid="speaker-label">
-    <span v-if="!isEditing" @click="startEdit" style="cursor: pointer; text-decoration: none; color: var(--text-dim); font-size: 10px; font-weight: 500; letter-spacing: 0.05em; text-transform: lowercase;" @mouseover="hovering = true" @mouseleave="hovering = false" :style="hoverStyles">
+    <span 
+      v-if="!isEditing" 
+      @click="startEdit" 
+      class="speaker-name"
+      @mouseover="hovering = true" 
+      @mouseleave="hovering = false" 
+      :style="hoverStyles"
+      tabindex="0"
+      @keydown.enter="startEdit"
+    >
       <span
-        style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: middle;"
+        class="speaker-color-dot"
         :style="{ backgroundColor: speakerColor }"
         data-testid="speaker-color-dot"
       />
@@ -109,7 +165,7 @@ function handleBlur() {
       @keydown="handleKeydown"
       @blur="handleBlur"
       type="text"
-      style="background: transparent; border: none; border-bottom: 1px solid var(--accent); color: var(--text); font: inherit; padding: 0; outline: none; width: auto; min-width: 60px;"
+      class="speaker-edit-input"
       data-testid="speaker-edit-input"
     />
   </span>
