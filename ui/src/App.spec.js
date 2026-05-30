@@ -35,13 +35,32 @@ describe('App', () => {
           SpeakerLegend: {
             template: '<div>Speaker Legend</div>',
             props: ['transcript']
+          },
+          Topbar: {
+            template: '<div data-testid="topbar">Topbar</div>'
           }
         }
       }
     })
   }
 
-  it('renders DropZone component', () => {
+  it('renders Topbar component at the top', () => {
+    const wrapper = createWrapper()
+    const topbar = wrapper.find('[data-testid="topbar"]')
+    expect(topbar.exists()).toBe(true)
+  })
+
+  it('has appState ref initialized to empty', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.vm.appState).toBe('empty')
+  })
+
+  it('has sidebarVisible ref initialized to true', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.vm.sidebarVisible).toBe(true)
+  })
+
+  it('renders DropZone component in empty state', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="drop-zone"]').exists()).toBe(true)
   })

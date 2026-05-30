@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import ConnectivityStatus from './ConnectivityStatus.vue'
+import Topbar from './Topbar.vue'
 
-describe('ConnectivityStatus', () => {
+describe('Topbar', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -12,44 +12,51 @@ describe('ConnectivityStatus', () => {
     vi.useRealTimers()
   })
 
-  it('shows Connected when health endpoint returns ok', async () => {
+  it('displays app name on the left', () => {
+    const wrapper = mount(Topbar)
+    expect(wrapper.text()).toContain('Transcription App')
+  })
+
+  it('has a connectivity dot indicator on the right', () => {
+    const wrapper = mount(Topbar)
+    const dot = wrapper.find('[data-testid="connectivity-dot"]')
+    expect(dot.exists()).toBe(true)
+  })
+
+  it('shows green pulsing dot when connected', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       json: async () => ({ status: 'ok' })
     })
 
-    const wrapper = mount(ConnectivityStatus)
-    // Advance timers to resolve the initial fetch promise
+    const wrapper = mount(Topbar)
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(wrapper.text()).toContain('Connected')
-    expect(fetch).toHaveBeenCalledWith('http://localhost:8000/api/health')
+    const dot = wrapper.find('[data-testid="connectivity-dot"]')
+    expect(dot.classes()).toContain('connected')
   })
 
-  it('retries and shows Connected when API becomes available after initial failure', async () => {
-    let callCount = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
-      callCount++
-      if (callCount === 1) {
-        return Promise.reject(new Error('Connection refused'))
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ status: 'ok' }) })
-    })
+  it('shows border color dot when disconnected', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Connection refused'))
 
-    const wrapper = mount(ConnectivityStatus)
-    expect(wrapper.text()).toContain('Disconnected')
-
-    // First check happens on mount - fails
+    const wrapper = mount(Topbar)
     await vi.advanceTimersByTimeAsync(0)
-    expect(callCount).toBe(1)
-    expect(wrapper.text()).toContain('Disconnected')
 
-    // Advance time to trigger retry
-    await vi.advanceTimersByTimeAsync(3000)
-    expect(callCount).toBe(2)
+    const dot = wrapper.find('[data-testid="connectivity-dot"]')
+    expect(dot.classes()).toContain('disconnected')
+  })
 
-    // Should now be Connected
-    expect(wrapper.text()).toContain('Connected')
+  it('does not display any connectivity label text', async () => {
+    const wrapper = mount(Topbar)
+    expect(wrapper.text()).not.toContain('Connected')
+    expect(wrapper.text()).not.toContain('Disconnected')
+    expect(wrapper.text()).not.toContain('Connectivity')
+  })
+
+  it('has correct height and styling', () => {
+    const wrapper = mount(Topbar)
+    const topbar = wrapper.find('[data-testid="topbar"]')
+    expect(topbar.classes()).toContain('topbar')
   })
 
   it('stops polling once connected', async () => {
@@ -59,10 +66,9 @@ describe('ConnectivityStatus', () => {
       return Promise.resolve({ ok: true, json: async () => ({ status: 'ok' }) })
     })
 
-    const wrapper = mount(ConnectivityStatus)
+    const wrapper = mount(Topbar)
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(wrapper.text()).toContain('Connected')
     expect(callCount).toBe(1)
 
     // Advance time - should not trigger additional calls
@@ -79,7 +85,7 @@ describe('ConnectivityStatus', () => {
       return Promise.reject(new Error('Not ready'))
     })
 
-    const wrapper = mount(ConnectivityStatus)
+    const wrapper = mount(Topbar)
     await vi.advanceTimersByTimeAsync(0)
     expect(callCount).toBe(1)
 

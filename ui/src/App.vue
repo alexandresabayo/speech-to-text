@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, provide } from 'vue'
-import ConnectivityStatus from './components/ConnectivityStatus.vue'
+import { ref, computed, provide, watch } from 'vue'
+import Topbar from './components/Topbar.vue'
 import DropZone from './components/DropZone.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import ResultState from './components/ResultState.vue'
@@ -10,6 +10,10 @@ import { ColorAssignment } from './utils/ColorAssignment'
 // Default to localhost for local development
 const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
 const API_BASE = `${API_HOST}/api`
+
+// State machine: empty, processing, result, error
+const appState = ref('empty')
+const sidebarVisible = ref(true)
 
 const transcript = ref(null)
 const jobId = ref(null)
@@ -47,6 +51,19 @@ function initUtilitiesFromTranscript(transcriptSegments) {
 // Provide utilities to child components
 provide('speakerDisplayMapping', speakerDisplayMapping)
 provide('colorAssignment', colorAssignment)
+
+// Watch state changes to update appState
+watch([isProcessing, error, transcript, partialTranscript], () => {
+  if (error.value) {
+    appState.value = 'error'
+  } else if (isProcessing.value) {
+    appState.value = 'processing'
+  } else if (transcript.value || partialTranscript.value) {
+    appState.value = 'result'
+  } else {
+    appState.value = 'empty'
+  }
+}, { immediate: true })
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
@@ -215,33 +232,103 @@ async function handleFileDropped(file) {
   }
 }
 
-
-
-
 </script>
 
 <template>
-  <div style="max-width: 800px; margin: 0 auto; padding: 20px;">
-    <ConnectivityStatus />
+  <div class="app-container">
+    <Topbar data-testid="topbar" />
     
-    <DropZone @file-dropped="handleFileDropped" />
-    
-    <div v-if="isProcessing" data-testid="processing-state">
-      <span style="display: inline-block; margin-right: 8px;">🌀</span>
-      {{ combinedProgress || 'Processing...' }}
+    <div class="main-layout">
+      <!-- Empty state: just DropZone -->
+      <div v-if="appState === 'empty'" class="empty-state">
+        <DropZone @file-dropped="handleFileDropped" />
+      </div>
+      
+      <!-- Processing state: DropZone is hidden, show processing indicator -->
+      <div v-if="appState === 'processing'" class="processing-state" data-testid="processing-state">
+        <span class="spinner">🌀</span>
+        {{ combinedProgress || 'Processing...' }}
+      </div>
+      
+      <!-- Result state: two-column layout -->
+      <div v-if="appState === 'result'" class="result-layout">
+        <div v-if="sidebarVisible" class="sidebar-column" data-testid="sidebar">
+          <InfoPanel 
+            v-if="metadata && transcript" 
+            :metadata="metadata" 
+            :transcript="transcript" 
+            :paragraphs="paragraphs"
+            data-testid="info-panel"
+          />
+        </div>
+        <div class="main-column">
+          <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
+          <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
+        </div>
+      </div>
+      
+      <!-- Error state -->
+      <div v-if="appState === 'error'" class="error-state" data-testid="error-state">
+        <div style="color: var(--text-muted);">{{ error }}</div>
+        <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
+        <DropZone @file-dropped="handleFileDropped" />
+      </div>
     </div>
-    <div v-if="error" style="color: red;" data-testid="error-state">{{ error }}</div>
-    
-    <!-- InfoPanel - shown when transcript exists -->
-    <InfoPanel 
-      v-if="transcript && !error && metadata" 
-      :metadata="metadata" 
-      :transcript="transcript" 
-      :paragraphs="paragraphs"
-      data-testid="info-panel"
-    />
-    
-    <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
-    <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
   </div>
 </template>
+
+<style scoped>
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.main-layout {
+  flex: 1;
+  padding: var(--s4);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.processing-state {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.spinner {
+  display: inline-block;
+}
+
+.result-layout {
+  display: flex;
+  gap: var(--s4);
+  height: 100%;
+}
+
+.sidebar-column {
+  width: 240px;
+  flex-shrink: 0;
+}
+
+.main-column {
+  flex: 1;
+  overflow: auto;
+}
+
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+}
+</style>
