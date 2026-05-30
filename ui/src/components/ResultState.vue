@@ -21,8 +21,9 @@ const props = defineProps({
   }
 })
 
-// Inject speaker display mapping
+// Inject speaker display mapping and color assignment
 const speakerDisplayMapping = inject('speakerDisplayMapping', null)
+const colorAssignment = inject('colorAssignment', null)
 
 const paragraphsRef = ref(null)
 
@@ -33,135 +34,161 @@ watch(() => props.paragraphs, (p) => {
   }
 }, { immediate: true })
 
-// Parse paragraphs into speaker-text pairs for interactive rendering
-const paragraphLines = computed(() => {
-  if (!paragraphsRef.value) return []
-  return paragraphsRef.value.split('\n').filter(line => line.trim())
-})
-
-// Track which line indices are first occurrences for pencil icon
-// Array: isFirstOccurrence[index] = true if line at index is first for its speaker
-const paragraphFirstOccurrenceFlags = computed(() => {
-  const flags = []
-  const seen = new Set()
-  for (let i = 0; i < paragraphLines.value.length; i++) {
-    const line = paragraphLines.value[i]
-    const match = line.match(/^([A-Z0-9_]+):/)
-    if (match) {
-      const speakerId = match[1]
-      flags[i] = !seen.has(speakerId)
-      seen.add(speakerId)
-    } else {
-      flags[i] = false
-    }
-  }
-  return flags
-})
-
-function isParagraphFirstOccurrence(lineIndex) {
-  return paragraphFirstOccurrenceFlags.value[lineIndex] === true
+// Format timestamp as HH:MM:SS
+function formatTimestamp(seconds) {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const secs = Math.floor(seconds % 60)
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-// Handle partial transcript from error events
-watch(() => props.partialTranscript, (pt) => {
-  if (pt && pt.segments && pt.segments.length > 0) {
-    // Render partial transcript segments directly
-    // We'll use the same rendering as regular segments but with a different style
-    paragraphsRef.value = null // Clear any paragraphs
-  }
-}, { immediate: true })
-
-// Track which speakers have been seen to identify first occurrences
-const seenSpeakers = ref(new Set())
-
-// Compute first occurrence flags for transcript segments
-function getFirstOccurrenceFlags(segments) {
-  const firstOccurrences = new Set()
-  const seen = new Set()
-  if (segments) {
-    for (const seg of segments) {
-      if (!seen.has(seg.speaker)) {
-        seen.add(seg.speaker)
-        firstOccurrences.add(seg.speaker)
+// Convert segments to paragraph format
+const paragraphData = computed(() => {
+  if (paragraphsRef.value) {
+    // Parse paragraphs into lines
+    const lines = paragraphsRef.value.split('\n').filter(line => line.trim())
+    return lines.map(line => {
+      const match = line.match(/^([A-Z0-9_]+):\s*(.+)$/)
+      if (match) {
+        return {
+          speaker: match[1],
+          text: match[2],
+          timestamp: null
+        }
       }
+      return null
+    }).filter(Boolean)
+  }
+  
+  if (props.partialTranscript?.segments?.length > 0) {
+    return props.partialTranscript.segments.map(seg => ({
+      speaker: seg.speaker,
+      text: seg.text || '[Processing audio...]',
+      timestamp: seg.start
+    }))
+  }
+  
+  if (props.transcript?.segments?.length > 0) {
+    return props.transcript.segments.map(seg => ({
+      speaker: seg.speaker,
+      text: seg.text || '[Processing audio...]',
+      timestamp: seg.start
+    }))
+  }
+  
+  return []
+})
+
+// Track first occurrence for speaker label
+function isFirstOccurrence(speakerId, index) {
+  if (index === 0) return true
+  for (let i = 0; i < index; i++) {
+    if (paragraphData.value[i]?.speaker === speakerId) {
+      return false
     }
   }
-  return firstOccurrences
-}
-
-// Track first occurrences for transcript and partial transcript
-const transcriptFirstOccurrences = computed(() => {
-  return getFirstOccurrenceFlags(props.transcript?.segments)
-})
-
-const partialFirstOccurrences = computed(() => {
-  return getFirstOccurrenceFlags(props.partialTranscript?.segments)
-})
-
-// Check if a speaker is first occurrence
-function isFirstOccurrence(speakerId, segments) {
-  const firstOccs = getFirstOccurrenceFlags(segments)
-  return firstOccs.has(speakerId)
+  return true
 }
 </script>
 
 <template>
-  <div data-testid="result-state">
+  <div data-testid="result-state" class="result-state">
     <h2 v-if="partialTranscript">Partial Transcript (Error occurred)</h2>
     <h2 v-else>Transcript</h2>
-    <div v-if="paragraphsRef" data-testid="paragraphs">
+    
+    <div v-if="paragraphData.length > 0" class="paragraphs-container">
       <div 
-        v-for="(line, index) in paragraphLines" 
+        v-for="(para, index) in paragraphData" 
         :key="index"
-        style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
+        data-testid="paragraph"
+        class="paragraph-row"
       >
-        <template v-if="line">
-          <!-- Extract speaker ID from line (format: "SPEAKER_00: text") -->
-          <SpeakerLabel
-            v-if="line.match(/^([A-Z0-9_]+):/)"
-            :speakerId="line.match(/^([A-Z0-9_]+):/)[1]"
-            :isFirstOccurrence="isParagraphFirstOccurrence(index)"
-          />:
-          {{ line.replace(/^([A-Z0-9_]+):\s*/, '') }}
-        </template>
-      </div>
-    </div>
-    <div v-else-if="partialTranscript?.segments?.length > 0" data-testid="segments">
-      <div 
-        v-for="(segment, index) in partialTranscript.segments" 
-        :key="index"
-        data-testid="segment"
-        style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #fcc; background: #fee;"
-      >
-        <SpeakerLabel
-          :speakerId="segment.speaker"
-          :isFirstOccurrence="isFirstOccurrence(segment.speaker, partialTranscript.segments)"
-        />: 
-        <span v-if="segment.text">{{ segment.text }}</span>
-        <span v-else style="color: #aaa; font-style: italic;">[Processing audio...]</span>
-        <span style="color: #888; font-size: 0.8em; margin-left: 10px;">
-          {{ segment.start.toFixed(1) }}s - {{ segment.end.toFixed(1) }}s
+        <!-- Timestamp -->
+        <span 
+          v-if="para.timestamp !== null" 
+          class="timestamp" 
+          data-testid="timestamp"
+        >
+          {{ formatTimestamp(para.timestamp) }}
         </span>
-      </div>
-    </div>
-    <div v-else-if="transcript?.segments" data-testid="segments">
-      <div 
-        v-for="(segment, index) in transcript.segments" 
-        :key="index"
-        data-testid="segment"
-        style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
-      >
-        <SpeakerLabel
-          :speakerId="segment.speaker"
-          :isFirstOccurrence="isFirstOccurrence(segment.speaker, transcript.segments)"
-        />: 
-        <span v-if="segment.text">{{ segment.text }}</span>
-        <span v-else style="color: #aaa; font-style: italic;">[Processing audio...]</span>
-        <span style="color: #888; font-size: 0.8em; margin-left: 10px;">
-          {{ segment.start.toFixed(1) }}s - {{ segment.end.toFixed(1) }}s
+        <span v-else class="timestamp-placeholder" data-testid="timestamp"></span>
+        
+        <!-- Speaker -->
+        <SpeakerLabel 
+          :speakerId="para.speaker" 
+          :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
+        />
+        
+        <!-- Text -->
+        <span class="paragraph-text" data-testid="paragraph-text">
+          {{ para.text }}
         </span>
+        
+        <!-- Row separator (except last) -->
+        <div v-if="index < paragraphData.length - 1" class="row-separator" data-testid="row-separator"></div>
       </div>
     </div>
     <div v-else>No transcript available</div>
   </div>
 </template>
+
+<style scoped>
+.result-state {
+  width: 100%;
+}
+
+.paragraphs-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.paragraph-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s4) 0;
+  position: relative;
+  animation: fadeUp 0.3s ease forwards;
+}
+
+.timestamp {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-fg);
+  min-width: 56px;
+  flex-shrink: 0;
+}
+
+.timestamp-placeholder {
+  min-width: 56px;
+  flex-shrink: 0;
+}
+
+.paragraph-text {
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--text);
+  flex: 1;
+}
+
+.row-separator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+  margin: 0 calc(-1 * var(--s4));
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+</style>

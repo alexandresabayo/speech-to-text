@@ -108,10 +108,10 @@ describe('App', () => {
     const resultState = wrapper.find('[data-testid="partial-transcript"]')
     expect(resultState.exists()).toBe(true)
     
-    // Check that partial transcript segments are displayed
-    const segments = wrapper.findAll('[data-testid="segment"]')
-    expect(segments.length).toBeGreaterThan(0)
-    expect(segments[0].text()).toContain('SPEAKER_00')
-    expect(segments[0].text()).toContain('partial text')
+    // Check that partial transcript paragraphs are displayed
+    const paragraphs = wrapper.findAll('[data-testid="paragraph"]')
+    expect(paragraphs.length).toBeGreaterThan(0)
+    expect(paragraphs[0].text()).toContain('SPEAKER_00')
+    expect(paragraphs[0].text()).toContain('partial text')
   })
 })

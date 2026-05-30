@@ -29,6 +29,18 @@ const speakerColor = computed(() => {
 const isEditing = ref(false)
 const editValue = ref('')
 const escapePressed = ref(false)
+const hovering = ref(false)
+
+// Hover styles
+const hoverStyles = computed(() => {
+  if (hovering.value) {
+    return {
+      textDecoration: 'underline',
+      color: 'var(--text)'
+    }
+  }
+  return {}
+})
 
 // Get display name from mapping
 function getDisplayName() {
@@ -83,14 +95,13 @@ function handleBlur() {
 
 <template>
   <span class="speaker-label" data-testid="speaker-label">
-    <span v-if="!isEditing" @click="startEdit" style="cursor: pointer;">
+    <span v-if="!isEditing" @click="startEdit" style="cursor: pointer; text-decoration: none; color: var(--text-dim); font-size: 10px; font-weight: 500; letter-spacing: 0.05em; text-transform: lowercase;" @mouseover="hovering = true" @mouseleave="hovering = false" :style="hoverStyles">
       <span
         style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: middle;"
         :style="{ backgroundColor: speakerColor }"
         data-testid="speaker-color-dot"
       />
-      <span v-if="isFirstOccurrence" style="margin-right: 2px;" data-testid="pencil-icon">✏️</span>
-      <strong>{{ getDisplayName() }}</strong>
+      {{ getDisplayName() }}
     </span>
     <input
       v-else

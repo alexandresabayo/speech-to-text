@@ -1,6 +1,46 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import ResultState from './ResultState.vue'
+
+class MockSpeakerDisplayMapping {
+  constructor() {
+    this.mappings = {}
+  }
+
+  getDisplayName(speakerId) {
+    return this.mappings[speakerId] || speakerId
+  }
+
+  renameSpeaker(speakerId, newName) {
+    if (newName && newName.trim()) {
+      this.mappings[speakerId] = newName
+    } else {
+      delete this.mappings[speakerId]
+    }
+  }
+}
+
+class MockColorAssignment {
+  constructor() {
+    this.colors = new Map()
+  }
+
+  getColor(speakerId) {
+    if (!this.colors.has(speakerId)) {
+      this.colors.set(speakerId, '#E3746C')
+    }
+    return this.colors.get(speakerId)
+  }
+
+  buildIndexFromSegments(segments) {
+    for (const seg of segments) {
+      if (!this.colors.has(seg.speaker)) {
+        this.colors.set(seg.speaker, '#E3746C')
+      }
+    }
+  }
+}
 
 const mockPartialTranscript = {
   segments: [
@@ -9,14 +49,22 @@ const mockPartialTranscript = {
   ]
 }
 
+const mockColorAssignment = new MockColorAssignment()
+mockColorAssignment.buildIndexFromSegments(mockPartialTranscript.segments)
+const mockSpeakerDisplayMapping = ref(new MockSpeakerDisplayMapping())
+
 describe('ResultState with partial transcript', () => {
   const createWrapper = (props = {}) => {
     return mount(ResultState, {
       props,
       global: {
+        provide: {
+          speakerDisplayMapping: mockSpeakerDisplayMapping,
+          colorAssignment: ref(mockColorAssignment)
+        },
         stubs: {
           SpeakerLabel: {
-            template: '<span><strong>{{ speakerId }}</strong><span v-if="isFirstOccurrence">✏️</span></span>',
+            template: '<span data-testid="speaker-label">{{ speakerId }}</span>',
             props: ['speakerId', 'isFirstOccurrence']
           }
         }
@@ -24,22 +72,22 @@ describe('ResultState with partial transcript', () => {
     })
   }
 
-  it('renders partial transcript segments when provided', () => {
+  it('renders partial transcript paragraphs when provided', () => {
     const wrapper = createWrapper({ partialTranscript: mockPartialTranscript })
     
     expect(wrapper.find('[data-testid="result-state"]').exists()).toBe(true)
-    const segments = wrapper.findAll('[data-testid="segment"]')
-    expect(segments).toHaveLength(mockPartialTranscript.segments.length)
+    const paragraphs = wrapper.findAll('[data-testid="paragraph"]')
+    expect(paragraphs).toHaveLength(mockPartialTranscript.segments.length)
   })
 
-  it('displays partial transcript segment text and speaker', () => {
+  it('displays partial transcript paragraph text and speaker', () => {
     const wrapper = createWrapper({ partialTranscript: mockPartialTranscript })
     
-    const segmentElements = wrapper.findAll('[data-testid="segment"]')
-    const firstSegment = segmentElements[0]
+    const paragraphElements = wrapper.findAll('[data-testid="paragraph"]')
+    const firstParagraph = paragraphElements[0]
     
-    expect(firstSegment.text()).toContain('SPEAKER_00')
-    expect(firstSegment.text()).toContain('Hello, how are you today?')
+    expect(firstParagraph.text()).toContain('SPEAKER_00')
+    expect(firstParagraph.text()).toContain('Hello, how are you today?')
   })
 
   it('shows "Partial Transcript (Error occurred)" heading', () => {

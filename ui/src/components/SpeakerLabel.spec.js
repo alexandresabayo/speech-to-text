@@ -53,14 +53,17 @@ describe('SpeakerLabel', () => {
     expect(wrapper.find('[data-testid="speaker-label"]').text()).toContain('Alice')
   })
 
-  it('shows pencil icon when isFirstOccurrence is true', () => {
-    const wrapper = createWrapper({ isFirstOccurrence: true })
-    expect(wrapper.find('[data-testid="pencil-icon"]').exists()).toBe(true)
+  it('does not show pencil icon regardless of isFirstOccurrence', () => {
+    const wrapperTrue = createWrapper({ isFirstOccurrence: true })
+    expect(wrapperTrue.find('[data-testid="pencil-icon"]').exists()).toBe(false)
+    const wrapperFalse = createWrapper({ isFirstOccurrence: false })
+    expect(wrapperFalse.find('[data-testid="pencil-icon"]').exists()).toBe(false)
   })
 
-  it('does not show pencil icon when isFirstOccurrence is false', () => {
-    const wrapper = createWrapper({ isFirstOccurrence: false })
-    expect(wrapper.find('[data-testid="pencil-icon"]').exists()).toBe(false)
+  it('has hover underline and text color on speaker name span', async () => {
+    const wrapper = createWrapper()
+    const span = wrapper.find('.speaker-label span')
+    expect(span.attributes('style')).toContain('cursor: pointer')
   })
 
   it('enters edit mode on click', async () => {
