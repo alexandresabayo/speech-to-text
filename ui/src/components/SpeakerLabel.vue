@@ -109,7 +109,7 @@ function handleBlur() {
       @keydown="handleKeydown"
       @blur="handleBlur"
       type="text"
-      style="font-weight: bold; font-size: inherit; width: auto; min-width: 60px;"
+      style="background: transparent; border: none; border-bottom: 1px solid var(--accent); color: var(--text); font: inherit; padding: 0; outline: none; width: auto; min-width: 60px;"
       data-testid="speaker-edit-input"
     />
   </span>

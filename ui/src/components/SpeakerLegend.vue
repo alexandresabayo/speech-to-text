@@ -83,9 +83,6 @@ function isFirstOccurrence(speakerId) {
           :speakerId="speakerId"
           :isFirstOccurrence="isFirstOccurrence(speakerId)"
         />
-        <span style="color: #888; margin-left: 8px; font-size: 12px;" data-testid="raw-speaker-id">
-          {{ speakerId }}
-        </span>
       </div>
     </div>
   </div>

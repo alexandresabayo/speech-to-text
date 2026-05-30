@@ -84,17 +84,6 @@ describe('SpeakerLegend', () => {
     expect(colorDot.exists()).toBe(true)
   })
 
-  it('displays raw speaker ID in gray', () => {
-    const transcript = {
-      segments: [
-        { speaker: 'SPEAKER_00', text: 'Hello', start: 0, end: 1 }
-      ]
-    }
-    const wrapper = createWrapper(transcript)
-    const rawId = wrapper.find('[data-testid="raw-speaker-id"]')
-    expect(rawId.text()).toBe('SPEAKER_00')
-  })
-
   it('orders speakers by first appearance', () => {
     const transcript = {
       segments: [
