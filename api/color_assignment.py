@@ -4,18 +4,14 @@ Colors are assigned by first appearance order and tied to raw speaker IDs,
 not display names. Renaming a speaker does not change its color.
 """
 
-# Predefined palette of 10 distinct colors
+# Predefined palette of 6 muted, desaturated colors optimized for dark backgrounds
 COLOR_PALETTE = [
-    "#E3746C",
-    "#4ECDC4",
-    "#45B7D1",
-    "#96CEB4",
-    "#FFEAA7",
-    "#DDA0DD",
-    "#98D8C8",
-    "#F7DC6F",
-    "#BB8FCE",
-    "#85C1E2",
+    "#B07A6E",  # muted terracotta
+    "#6A9BAF",  # muted steel blue
+    "#7A9E82",  # muted sage
+    "#B09A6A",  # muted amber
+    "#9A7AAF",  # muted violet
+    "#6A9A9A",  # muted teal
 ]
 
 

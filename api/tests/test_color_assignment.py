@@ -21,9 +21,9 @@ class TestColorAssignmentInit:
         color_assignment.build_index_from_segments(segments)
         
         # First speaker gets first color in palette
-        assert color_assignment.get_color("SPEAKER_00") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_00") == "#B07A6E"
         # Second speaker gets second color in palette
-        assert color_assignment.get_color("SPEAKER_01") == "#4ECDC4"
+        assert color_assignment.get_color("SPEAKER_01") == "#6A9BAF"
 
 
 class TestColorAssignmentGet:
@@ -36,7 +36,7 @@ class TestColorAssignmentGet:
         color_assignment = ColorAssignment()
         # Don't build index - should return default
         
-        assert color_assignment.get_color("SPEAKER_99") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_99") == "#B07A6E"
     
     def test_get_color_consistent_for_same_speaker(self):
         """get_color returns same color for same speaker ID."""
@@ -53,14 +53,14 @@ class TestColorAssignmentGet:
         color2 = color_assignment.get_color("SPEAKER_00")
         
         assert color1 == color2
-        assert color1 == "#E3746C"
+        assert color1 == "#B07A6E"
 
 
 class TestColorAssignmentPalette:
     """Tests for color palette behavior."""
     
-    def test_palette_repeats_for_more_than_10_speakers(self):
-        """Color palette repeats for more than 10 speakers."""
+    def test_palette_repeats_for_more_than_6_speakers(self):
+        """Color palette repeats for more than 6 speakers."""
         from api.color_assignment import ColorAssignment, COLOR_PALETTE
         
         # Create 15 segments with unique speaker IDs
@@ -72,17 +72,17 @@ class TestColorAssignmentPalette:
         color_assignment = ColorAssignment()
         color_assignment.build_index_from_segments(segments)
         
-        # First 10 speakers get each color once
-        for i in range(10):
+        # First 6 speakers get each color once
+        for i in range(6):
             expected_color = COLOR_PALETTE[i]
             assert color_assignment.get_color(f"SPEAKER_{i:02d}") == expected_color
         
-        # 11th speaker should get first color again
-        assert color_assignment.get_color("SPEAKER_10") == COLOR_PALETTE[0]
-        # 12th speaker should get second color again
-        assert color_assignment.get_color("SPEAKER_11") == COLOR_PALETTE[1]
+        # 7th speaker should get first color again
+        assert color_assignment.get_color("SPEAKER_06") == COLOR_PALETTE[0]
+        # 8th speaker should get second color again
+        assert color_assignment.get_color("SPEAKER_07") == COLOR_PALETTE[1]
         # And so on
-        assert color_assignment.get_color("SPEAKER_14") == COLOR_PALETTE[4]
+        assert color_assignment.get_color("SPEAKER_14") == COLOR_PALETTE[2]
 
 
 class TestColorAssignmentEdgeCases:
@@ -96,7 +96,7 @@ class TestColorAssignmentEdgeCases:
         color_assignment.build_index_from_segments([])
         
         # Should return default color for any speaker
-        assert color_assignment.get_color("SPEAKER_00") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_00") == "#B07A6E"
     
     def test_build_index_single_speaker(self):
         """build_index_from_segments with single speaker."""
@@ -109,7 +109,7 @@ class TestColorAssignmentEdgeCases:
         color_assignment = ColorAssignment()
         color_assignment.build_index_from_segments(segments)
         
-        assert color_assignment.get_color("SPEAKER_00") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_00") == "#B07A6E"
     
     def test_build_index_duplicate_speaker_ids(self):
         """build_index_from_segments with duplicate speaker IDs."""
@@ -125,7 +125,7 @@ class TestColorAssignmentEdgeCases:
         color_assignment.build_index_from_segments(segments)
         
         # Should only assign one color for SPEAKER_00
-        assert color_assignment.get_color("SPEAKER_00") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_00") == "#B07A6E"
     
     def test_color_tied_to_raw_speaker_id(self):
         """Color is tied to raw speaker ID, not affected by display name changes."""
@@ -143,7 +143,7 @@ class TestColorAssignmentEdgeCases:
         # Simulate renaming - color should remain the same
         # (ColorAssignment doesn't know about display names)
         assert color_assignment.get_color("SPEAKER_00") == color
-        assert color == "#E3746C"
+        assert color == "#B07A6E"
     
     def test_order_of_appearance_matters(self):
         """Color assignment respects order of first appearance."""
@@ -159,6 +159,6 @@ class TestColorAssignmentEdgeCases:
         color_assignment.build_index_from_segments(segments)
         
         # SPEAKER_01 should get first color (appeared first)
-        assert color_assignment.get_color("SPEAKER_01") == "#E3746C"
+        assert color_assignment.get_color("SPEAKER_01") == "#B07A6E"
         # SPEAKER_00 should get second color (appeared second)
-        assert color_assignment.get_color("SPEAKER_00") == "#4ECDC4"
+        assert color_assignment.get_color("SPEAKER_00") == "#6A9BAF"
