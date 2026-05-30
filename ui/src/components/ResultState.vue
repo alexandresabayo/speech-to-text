@@ -1,4 +1,7 @@
 <script setup>
+import { ref, watch, inject, computed } from 'vue'
+import SpeakerLabel from './SpeakerLabel.vue'
+
 const props = defineProps({
   jobId: {
     type: String,
@@ -18,7 +21,8 @@ const props = defineProps({
   }
 })
 
-import { ref, watch } from 'vue'
+// Inject speaker display mapping
+const speakerDisplayMapping = inject('speakerDisplayMapping', null)
 
 const paragraphsRef = ref(null)
 
@@ -29,7 +33,34 @@ watch(() => props.paragraphs, (p) => {
   }
 }, { immediate: true })
 
+// Parse paragraphs into speaker-text pairs for interactive rendering
+const paragraphLines = computed(() => {
+  if (!paragraphsRef.value) return []
+  return paragraphsRef.value.split('\n').filter(line => line.trim())
+})
 
+// Track which line indices are first occurrences for pencil icon
+// Array: isFirstOccurrence[index] = true if line at index is first for its speaker
+const paragraphFirstOccurrenceFlags = computed(() => {
+  const flags = []
+  const seen = new Set()
+  for (let i = 0; i < paragraphLines.value.length; i++) {
+    const line = paragraphLines.value[i]
+    const match = line.match(/^([A-Z0-9_]+):/)
+    if (match) {
+      const speakerId = match[1]
+      flags[i] = !seen.has(speakerId)
+      seen.add(speakerId)
+    } else {
+      flags[i] = false
+    }
+  }
+  return flags
+})
+
+function isParagraphFirstOccurrence(lineIndex) {
+  return paragraphFirstOccurrenceFlags.value[lineIndex] === true
+}
 
 // Handle partial transcript from error events
 watch(() => props.partialTranscript, (pt) => {
@@ -39,6 +70,39 @@ watch(() => props.partialTranscript, (pt) => {
     paragraphsRef.value = null // Clear any paragraphs
   }
 }, { immediate: true })
+
+// Track which speakers have been seen to identify first occurrences
+const seenSpeakers = ref(new Set())
+
+// Compute first occurrence flags for transcript segments
+function getFirstOccurrenceFlags(segments) {
+  const firstOccurrences = new Set()
+  const seen = new Set()
+  if (segments) {
+    for (const seg of segments) {
+      if (!seen.has(seg.speaker)) {
+        seen.add(seg.speaker)
+        firstOccurrences.add(seg.speaker)
+      }
+    }
+  }
+  return firstOccurrences
+}
+
+// Track first occurrences for transcript and partial transcript
+const transcriptFirstOccurrences = computed(() => {
+  return getFirstOccurrenceFlags(props.transcript?.segments)
+})
+
+const partialFirstOccurrences = computed(() => {
+  return getFirstOccurrenceFlags(props.partialTranscript?.segments)
+})
+
+// Check if a speaker is first occurrence
+function isFirstOccurrence(speakerId, segments) {
+  const firstOccs = getFirstOccurrenceFlags(segments)
+  return firstOccs.has(speakerId)
+}
 </script>
 
 <template>
@@ -47,11 +111,20 @@ watch(() => props.partialTranscript, (pt) => {
     <h2 v-else>Transcript</h2>
     <div v-if="paragraphsRef" data-testid="paragraphs">
       <div 
-        v-for="(para, index) in paragraphsRef.split('\n')" 
+        v-for="(line, index) in paragraphLines" 
         :key="index"
         style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
-        v-html="para"
-      />
+      >
+        <template v-if="line">
+          <!-- Extract speaker ID from line (format: "SPEAKER_00: text") -->
+          <SpeakerLabel
+            v-if="line.match(/^([A-Z0-9_]+):/)"
+            :speakerId="line.match(/^([A-Z0-9_]+):/)[1]"
+            :isFirstOccurrence="isParagraphFirstOccurrence(index)"
+          />:
+          {{ line.replace(/^([A-Z0-9_]+):\s*/, '') }}
+        </template>
+      </div>
     </div>
     <div v-else-if="partialTranscript?.segments?.length > 0" data-testid="segments">
       <div 
@@ -60,7 +133,10 @@ watch(() => props.partialTranscript, (pt) => {
         data-testid="segment"
         style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #fcc; background: #fee;"
       >
-        <strong>{{ segment.speaker }}</strong>: 
+        <SpeakerLabel
+          :speakerId="segment.speaker"
+          :isFirstOccurrence="isFirstOccurrence(segment.speaker, partialTranscript.segments)"
+        />: 
         <span v-if="segment.text">{{ segment.text }}</span>
         <span v-else style="color: #aaa; font-style: italic;">[Processing audio...]</span>
         <span style="color: #888; font-size: 0.8em; margin-left: 10px;">
@@ -75,7 +151,10 @@ watch(() => props.partialTranscript, (pt) => {
         data-testid="segment"
         style="margin-bottom: 10px; padding: 8px; border-left: 3px solid #ddd;"
       >
-        <strong>{{ segment.speaker }}</strong>: 
+        <SpeakerLabel
+          :speakerId="segment.speaker"
+          :isFirstOccurrence="isFirstOccurrence(segment.speaker, transcript.segments)"
+        />: 
         <span v-if="segment.text">{{ segment.text }}</span>
         <span v-else style="color: #aaa; font-style: italic;">[Processing audio...]</span>
         <span style="color: #888; font-size: 0.8em; margin-left: 10px;">

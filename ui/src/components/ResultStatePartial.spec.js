@@ -10,10 +10,22 @@ const mockPartialTranscript = {
 }
 
 describe('ResultState with partial transcript', () => {
-  it('renders partial transcript segments when provided', () => {
-    const wrapper = mount(ResultState, {
-      props: { partialTranscript: mockPartialTranscript }
+  const createWrapper = (props = {}) => {
+    return mount(ResultState, {
+      props,
+      global: {
+        stubs: {
+          SpeakerLabel: {
+            template: '<span><strong>{{ speakerId }}</strong><span v-if="isFirstOccurrence">✏️</span></span>',
+            props: ['speakerId', 'isFirstOccurrence']
+          }
+        }
+      }
     })
+  }
+
+  it('renders partial transcript segments when provided', () => {
+    const wrapper = createWrapper({ partialTranscript: mockPartialTranscript })
     
     expect(wrapper.find('[data-testid="result-state"]').exists()).toBe(true)
     const segments = wrapper.findAll('[data-testid="segment"]')
@@ -21,9 +33,7 @@ describe('ResultState with partial transcript', () => {
   })
 
   it('displays partial transcript segment text and speaker', () => {
-    const wrapper = mount(ResultState, {
-      props: { partialTranscript: mockPartialTranscript }
-    })
+    const wrapper = createWrapper({ partialTranscript: mockPartialTranscript })
     
     const segmentElements = wrapper.findAll('[data-testid="segment"]')
     const firstSegment = segmentElements[0]
@@ -33,9 +43,7 @@ describe('ResultState with partial transcript', () => {
   })
 
   it('shows "Partial Transcript (Error occurred)" heading', () => {
-    const wrapper = mount(ResultState, {
-      props: { partialTranscript: mockPartialTranscript }
-    })
+    const wrapper = createWrapper({ partialTranscript: mockPartialTranscript })
     
     expect(wrapper.text()).toContain('Partial Transcript (Error occurred)')
   })

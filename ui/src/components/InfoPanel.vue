@@ -1,17 +1,13 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, inject } from 'vue'
 import MetadataTab from './MetadataTab.vue'
-import LegendTab from './LegendTab.vue'
+import SpeakerLegend from './SpeakerLegend.vue'
 import ExportsTab from './ExportsTab.vue'
 
 const props = defineProps({
   metadata: {
     type: Object,
     required: true
-  },
-  displayNames: {
-    type: Object,
-    default: () => ({})
   },
   transcript: {
     type: Object,
@@ -102,15 +98,14 @@ function setTab(tab) {
         :metadata="metadata" 
         data-testid="metadata-tab"
       />
-      <LegendTab 
+      <SpeakerLegend 
         v-if="activeTab === 'legend'" 
-        :displayNames="displayNames" 
-        data-testid="legend-tab"
+        :transcript="transcript" 
+        data-testid="speaker-legend"
       />
       <ExportsTab 
         v-if="activeTab === 'exports'" 
         :metadata="metadata" 
-        :displayNames="displayNames" 
         :transcript="transcript" 
         :paragraphs="paragraphs" 
         data-testid="exports-tab"

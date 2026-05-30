@@ -2,18 +2,52 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import App from './App.vue'
 
+const mockSpeakerDisplayMapping = {
+  getDisplayName: (speakerId) => speakerId,
+  getAllMappings: () => ({}),
+  renameSpeaker: () => {},
+  initFromSegments: () => {}
+}
+
+const mockColorAssignment = {
+  getColor: () => '#E3746C',
+  buildIndexFromSegments: () => {}
+}
+
 describe('App', () => {
   beforeEach(() => {
     global.fetch = vi.fn()
   })
 
+  const createWrapper = (provide = {}) => {
+    return mount(App, {
+      global: {
+        provide: {
+          speakerDisplayMapping: { value: mockSpeakerDisplayMapping },
+          colorAssignment: { value: mockColorAssignment },
+          ...provide
+        },
+        stubs: {
+          SpeakerLabel: {
+            template: '<span><strong>{{ speakerId }}</strong></span>',
+            props: ['speakerId', 'isFirstOccurrence']
+          },
+          SpeakerLegend: {
+            template: '<div>Speaker Legend</div>',
+            props: ['transcript']
+          }
+        }
+      }
+    })
+  }
+
   it('renders DropZone component', () => {
-    const wrapper = mount(App)
+    const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="drop-zone"]').exists()).toBe(true)
   })
 
   it('shows processing state when file is dropped with non-SSE response', async () => {
-    const wrapper = mount(App)
+    const wrapper = createWrapper()
     
     // Mock fetch to return a job_id (non-SSE mode)
     global.fetch = vi.fn(() => 
@@ -33,7 +67,7 @@ describe('App', () => {
   })
 
   it('displays error message when error ref is set', async () => {
-    const wrapper = mount(App)
+    const wrapper = createWrapper()
     
     // Set error and partialTranscript directly to test rendering
     await wrapper.vm.$nextTick()

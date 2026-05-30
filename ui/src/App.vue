@@ -1,9 +1,11 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, provide } from 'vue'
 import ConnectivityStatus from './components/ConnectivityStatus.vue'
 import DropZone from './components/DropZone.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import ResultState from './components/ResultState.vue'
+import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
+import { ColorAssignment } from './utils/ColorAssignment'
 
 // Default to localhost for local development
 const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
@@ -23,7 +25,28 @@ const totalChunks = ref(null)
 const chunkElapsed = ref(null)
 const chunkDuration = ref(null)
 const paragraphs = ref(null)
-const displayNames = ref({})
+
+// Create speaker display mapping and color assignment utilities
+const speakerDisplayMapping = ref(null)
+const colorAssignment = ref(null)
+
+// Initialize utilities when transcript is available
+function initUtilitiesFromTranscript(transcriptSegments) {
+  const mapping = new SpeakerDisplayMapping()
+  const colors = new ColorAssignment()
+  
+  if (transcriptSegments && transcriptSegments.length > 0) {
+    mapping.initFromSegments(transcriptSegments)
+    colors.buildIndexFromSegments(transcriptSegments)
+  }
+  
+  speakerDisplayMapping.value = mapping
+  colorAssignment.value = colors
+}
+
+// Provide utilities to child components
+provide('speakerDisplayMapping', speakerDisplayMapping)
+provide('colorAssignment', colorAssignment)
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
@@ -85,7 +108,7 @@ async function handleFileDropped(file) {
   chunkElapsed.value = null
   chunkDuration.value = null
   paragraphs.value = null
-  displayNames.value = {}
+
   // Reset page title
   document.title = 'Transcription App'
 
@@ -161,22 +184,10 @@ async function handleFileDropped(file) {
                   // Store paragraphs separately for ResultState
                   paragraphs.value = eventData.paragraphs
                 }
-                // Build display names from transcript segments
-                const uniqueSpeakers = new Set()
+                // Initialize speaker display mapping and color assignment
                 if (transcript.value && transcript.value.segments) {
-                  transcript.value.segments.forEach(seg => {
-                    if (seg.speaker) {
-                      uniqueSpeakers.add(seg.speaker)
-                    }
-                  })
+                  initUtilitiesFromTranscript(transcript.value.segments)
                 }
-                // Create display names: SPEAKER_00 -> Speaker 1, etc.
-                const newDisplayNames = {}
-                const speakerList = Array.from(uniqueSpeakers).sort()
-                speakerList.forEach((speaker, idx) => {
-                  newDisplayNames[speaker] = `Speaker ${idx + 1}`
-                })
-                displayNames.value = newDisplayNames
                 isProcessing.value = false
                 document.title = 'Transcription App'
                 return // Exit the processing loop
@@ -225,7 +236,6 @@ async function handleFileDropped(file) {
     <InfoPanel 
       v-if="transcript && !error && metadata" 
       :metadata="metadata" 
-      :displayNames="displayNames" 
       :transcript="transcript" 
       :paragraphs="paragraphs"
       data-testid="info-panel"

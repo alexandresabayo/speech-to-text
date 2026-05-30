@@ -11,15 +11,28 @@ const mockTranscript = {
 }
 
 describe('ResultState', () => {
+  const createWrapper = (props = {}, provide = {}) => {
+    return mount(ResultState, {
+      props,
+      global: {
+        provide,
+        stubs: {
+          SpeakerLabel: {
+            template: '<span><strong>{{ speakerId }}</strong><span v-if="isFirstOccurrence">✏️</span></span>',
+            props: ['speakerId', 'isFirstOccurrence']
+          }
+        }
+      }
+    })
+  }
+
   it('renders without transcript', () => {
-    const wrapper = mount(ResultState)
+    const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="result-state"]').exists()).toBe(true)
   })
 
   it('displays transcript segments when provided', () => {
-    const wrapper = mount(ResultState, {
-      props: { transcript: mockTranscript }
-    })
+    const wrapper = createWrapper({ transcript: mockTranscript })
     
     expect(wrapper.find('[data-testid="result-state"]').exists()).toBe(true)
     const segments = wrapper.findAll('[data-testid="segment"]')
@@ -27,9 +40,7 @@ describe('ResultState', () => {
   })
 
   it('displays segment text and speaker', () => {
-    const wrapper = mount(ResultState, {
-      props: { transcript: mockTranscript }
-    })
+    const wrapper = createWrapper({ transcript: mockTranscript })
     
     const segmentElements = wrapper.findAll('[data-testid="segment"]')
     const firstSegment = segmentElements[0]
@@ -39,9 +50,7 @@ describe('ResultState', () => {
   })
 
   it('displays all segments in order', () => {
-    const wrapper = mount(ResultState, {
-      props: { transcript: mockTranscript }
-    })
+    const wrapper = createWrapper({ transcript: mockTranscript })
     
     const segmentElements = wrapper.findAll('[data-testid="segment"]')
     expect(segmentElements[0].text()).toContain(mockTranscript.segments[0].text)

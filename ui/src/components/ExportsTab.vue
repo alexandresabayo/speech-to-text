@@ -1,14 +1,10 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, inject } from 'vue'
 
 const props = defineProps({
   metadata: {
     type: Object,
     required: true
-  },
-  displayNames: {
-    type: Object,
-    default: () => ({})
   },
   transcript: {
     type: Object,
@@ -19,6 +15,17 @@ const props = defineProps({
     default: null
   }
 })
+
+// Inject speaker display mapping
+const speakerDisplayMapping = inject('speakerDisplayMapping')
+
+// Helper to get display name
+function getDisplayName(speakerId) {
+  if (speakerDisplayMapping?.value) {
+    return speakerDisplayMapping.value.getDisplayName(speakerId)
+  }
+  return speakerId
+}
 
 const selectedFormat = ref('txt')
 const copySuccess = ref(false)
@@ -45,7 +52,7 @@ function exportToSrt() {
   segments.forEach((seg, idx) => {
     const startTs = formatTimestamp(seg.start)
     const endTs = formatTimestamp(seg.end)
-    const speakerLabel = props.displayNames[seg.speaker] || seg.speaker
+    const speakerLabel = getDisplayName(seg.speaker)
     
     lines.push(idx + 1)
     lines.push(`${startTs} --> ${endTs}`)
@@ -71,7 +78,17 @@ function exportToText() {
     '',
   ].join('\n')
   
-  const content = props.paragraphs || ''
+  // Apply display name mapping to paragraphs
+  let content = props.paragraphs || ''
+  if (speakerDisplayMapping?.value && content) {
+    content = content.replace(
+      /([A-Z0-9_]+):/g,
+      (match, speakerId) => {
+        const displayName = getDisplayName(speakerId)
+        return `${displayName}:`
+      }
+    )
+  }
   
   const footer = [
     '',
