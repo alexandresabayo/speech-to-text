@@ -6,6 +6,7 @@ import ProcessingState from './components/ProcessingState.vue'
 import Sidebar from './components/Sidebar.vue'
 import ResultState from './components/ResultState.vue'
 import ExportToolbar from './components/ExportToolbar.vue'
+import ErrorState from './components/ErrorState.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
 import { ColorAssignment } from './utils/ColorAssignment'
 
@@ -83,6 +84,16 @@ watch([isProcessing, error, transcript, partialTranscript], () => {
 
 function formatStepDisplay(step, total, label) {
   return step ? `Step ${step}/${total} — ${label}` : null
+}
+
+function handleRetry() {
+  // Reset to empty state
+  error.value = null
+  partialTranscript.value = null
+  transcript.value = null
+  metadata.value = null
+  isProcessing.value = false
+  appState.value = 'empty'
 }
 
 function formatChunkDisplay(current, total, elapsed, duration) {
@@ -298,11 +309,12 @@ async function handleFileDropped(file) {
         </div>
         
         <!-- Error state -->
-        <div v-if="appState === 'error'" class="error-state" data-testid="error-state">
-          <div style="color: var(--text-muted);">{{ error }}</div>
-          <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
-          <DropZone @file-dropped="handleFileDropped" />
-        </div>
+        <ErrorState 
+          v-if="appState === 'error'" 
+          :error="error" 
+          :partialTranscript="partialTranscript" 
+          @retry="handleRetry"
+        />
       </div>
     </div>
   </div>

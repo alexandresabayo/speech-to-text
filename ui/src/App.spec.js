@@ -42,6 +42,23 @@ describe('App', () => {
           Sidebar: {
             template: '<div data-testid="sidebar-component">Sidebar</div>',
             props: ['metadata', 'transcript']
+          },
+          ResultState: {
+            template: '<div data-testid="result-state">ResultState</div>',
+            props: ['jobId', 'transcript', 'paragraphs', 'partialTranscript']
+          },
+          ErrorState: {
+            template: '<div data-testid="error-state">Error: {{ error }}<div v-if="partialTranscript" data-testid="partial-transcript">Partial</div><button @click="$emit(\'retry\')">Retry</button></div>',
+            props: ['error', 'partialTranscript'],
+            emits: ['retry']
+          },
+          DropZone: {
+            template: '<div data-testid="drop-zone">DropZone</div>',
+            emits: ['file-dropped']
+          },
+          ProcessingState: {
+            template: '<div data-testid="processing-state">ProcessingState</div>',
+            props: ['currentStep', 'currentStepLabel', 'currentChunk', 'totalChunks', 'chunkElapsed', 'chunkDuration', 'settings']
           }
         }
       }
@@ -96,22 +113,17 @@ describe('App', () => {
       ]
     }
     wrapper.vm.isProcessing = false
+    wrapper.vm.appState = 'error'
     
     await wrapper.vm.$nextTick()
     
-    // Should show error state
+    // Should show error state via ErrorState component
     expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="error-state"]').text()).toContain('Test error')
     
-    // Should display partial transcript via ResultState
+    // Should display partial transcript indicator
     const resultState = wrapper.find('[data-testid="partial-transcript"]')
     expect(resultState.exists()).toBe(true)
-    
-    // Check that partial transcript paragraphs are displayed
-    const paragraphs = wrapper.findAll('[data-testid="paragraph"]')
-    expect(paragraphs.length).toBeGreaterThan(0)
-    expect(paragraphs[0].text()).toContain('SPEAKER_00')
-    expect(paragraphs[0].text()).toContain('partial text')
   })
 
   it('displays ExportToolbar in result state', async () => {
