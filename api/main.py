@@ -76,7 +76,7 @@ def _get_step_labels(num_speakers: int) -> list[str]:
         List of 3 step labels
     """
     if num_speakers > 1:
-        return ["Speaker diarization", "Transcribing", "Assembling transcript"]
+        return ["Speaker detection", "Transcribing", "Assembling transcript"]
     else:
         return ["Analyzing audio", "Transcribing", "Assembling transcript"]
 

@@ -54,7 +54,7 @@ onUnmounted(() => {
 <style scoped>
 .topbar {
   height: 44px;
-  background-color: var(--surface);
+  background-color: var(--bg);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;

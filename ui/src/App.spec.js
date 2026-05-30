@@ -32,16 +32,16 @@ describe('App', () => {
             template: '<span><strong>{{ speakerId }}</strong></span>',
             props: ['speakerId', 'isFirstOccurrence']
           },
-          SpeakerLegend: {
-            template: '<div>Speaker Legend</div>',
-            props: ['transcript']
-          },
           Topbar: {
             template: '<div data-testid="topbar">Topbar</div>'
           },
           ExportToolbar: {
             template: '<div data-testid="export-toolbar">ExportToolbar</div>',
             props: ['transcript', 'metadata', 'paragraphs']
+          },
+          Sidebar: {
+            template: '<div data-testid="sidebar-component">Sidebar</div>',
+            props: ['metadata', 'transcript']
           }
         }
       }
@@ -57,11 +57,6 @@ describe('App', () => {
   it('has appState ref initialized to empty', () => {
     const wrapper = createWrapper()
     expect(wrapper.vm.appState).toBe('empty')
-  })
-
-  it('has sidebarVisible ref initialized to true', () => {
-    const wrapper = createWrapper()
-    expect(wrapper.vm.sidebarVisible).toBe(true)
   })
 
   it('renders DropZone component in empty state', () => {

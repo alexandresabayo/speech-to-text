@@ -58,25 +58,18 @@ const chunkDisplay = computed(() => {
       ></div>
     </div>
     
-    <!-- Live dot and labels -->
+    <!-- Status labels - each independently centered -->
     <div class="status-section">
-      <div data-testid="live-dot" class="live-dot"></div>
-      
-      <div class="labels">
-        <span 
-          v-if="currentStepLabel" 
-          data-testid="step-label" 
-          class="step-label"
-        >
+      <div class="status-row">
+        <div data-testid="live-dot" class="live-dot"></div>
+        <div v-if="currentStepLabel" data-testid="step-label" class="step-label">
           {{ currentStepLabel }}
-        </span>
-        <span 
-          v-if="chunkDisplay" 
-          data-testid="chunk-label" 
-          class="chunk-label"
-        >
+        </div>
+      </div>
+      <div v-if="chunkDisplay" class="status-row">
+        <div data-testid="chunk-label" class="chunk-label">
           {{ chunkDisplay }}
-        </span>
+        </div>
       </div>
     </div>
     
@@ -151,8 +144,15 @@ const chunkDisplay = computed(() => {
 /* Status section */
 .status-section {
   display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.status-row {
+  display: flex;
   align-items: center;
-  gap: var(--s3);
+  justify-content: center;
+  gap: var(--s2);
 }
 
 .live-dot {
@@ -174,12 +174,6 @@ const chunkDisplay = computed(() => {
   }
 }
 
-.labels {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
 .step-label {
   color: var(--accent-fg);
   font-size: 11px;
@@ -191,7 +185,6 @@ const chunkDisplay = computed(() => {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 10px;
-  margin-top: 2px;
 }
 
 /* Progress bar */

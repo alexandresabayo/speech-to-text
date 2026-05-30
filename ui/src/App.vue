@@ -3,7 +3,7 @@ import { ref, computed, provide, watch } from 'vue'
 import Topbar from './components/Topbar.vue'
 import DropZone from './components/DropZone.vue'
 import ProcessingState from './components/ProcessingState.vue'
-import InfoPanel from './components/InfoPanel.vue'
+import Sidebar from './components/Sidebar.vue'
 import ResultState from './components/ResultState.vue'
 import ExportToolbar from './components/ExportToolbar.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
@@ -15,7 +15,14 @@ const API_BASE = `${API_HOST}/api`
 
 // State machine: empty, processing, result, error
 const appState = ref('empty')
-const sidebarVisible = ref(true)
+const sidebarCollapsed = ref(true)
+
+// Auto-expand sidebar when result state is active
+watch(() => appState.value, (newState) => {
+  if (newState === 'result' && metadata.value && transcript.value) {
+    sidebarCollapsed.value = false
+  }
+})
 
 const transcript = ref(null)
 const jobId = ref(null)
@@ -244,40 +251,41 @@ async function handleFileDropped(file) {
 </script>
 
 <template>
-  <div class="app-container">
-    <Topbar data-testid="topbar" />
+  <div class="app-root">
+    <!-- Sidebar - full height, fixed to left edge, always visible as thin strip -->
+    <Sidebar 
+      v-model="sidebarCollapsed" 
+      :metadata="metadata" 
+      :transcript="transcript"
+      data-testid="sidebar-component"
+      :class="['sidebar-full', { 'collapsed': sidebarCollapsed }]"
+    />
     
-    <div class="main-layout">
-      <!-- Empty state: just DropZone -->
-      <div v-if="appState === 'empty'" class="empty-state">
-        <DropZone @file-dropped="handleFileDropped" />
-      </div>
+    <!-- Main area - takes remaining space -->
+    <div class="main-area" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
+      <Topbar data-testid="topbar" />
       
-      <!-- Processing state: show ProcessingState component -->
-      <ProcessingState 
-        v-if="appState === 'processing'" 
-        :current-step="currentStep" 
-        :current-step-label="currentStepLabel" 
-        :current-chunk="currentChunk" 
-        :total-chunks="totalChunks" 
-        :chunk-elapsed="chunkElapsed" 
-        :chunk-duration="chunkDuration" 
-        :settings="processingSettings"
-        data-testid="processing-state"
-      />
-      
-      <!-- Result state: two-column layout -->
-      <div v-if="appState === 'result'" class="result-layout">
-        <div v-if="sidebarVisible" class="sidebar-column" data-testid="sidebar">
-          <InfoPanel 
-            v-if="metadata && transcript" 
-            :metadata="metadata" 
-            :transcript="transcript" 
-            :paragraphs="paragraphs"
-            data-testid="info-panel"
-          />
+      <div class="content-area">
+        <!-- Empty state: just DropZone -->
+        <div v-if="appState === 'empty'" class="empty-state">
+          <DropZone @file-dropped="handleFileDropped" />
         </div>
-        <div class="main-column">
+        
+        <!-- Processing state: show ProcessingState component -->
+        <ProcessingState 
+          v-if="appState === 'processing'" 
+          :current-step="currentStep" 
+          :current-step-label="currentStepLabel" 
+          :current-chunk="currentChunk" 
+          :total-chunks="totalChunks" 
+          :chunk-elapsed="chunkElapsed" 
+          :chunk-duration="chunkDuration" 
+          :settings="processingSettings"
+          data-testid="processing-state"
+        />
+        
+        <!-- Result state -->
+        <div v-if="appState === 'result'" class="result-content">
           <ExportToolbar 
             v-if="transcript || partialTranscript" 
             :transcript="transcript" 
@@ -288,30 +296,67 @@ async function handleFileDropped(file) {
           <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
           <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
         </div>
-      </div>
-      
-      <!-- Error state -->
-      <div v-if="appState === 'error'" class="error-state" data-testid="error-state">
-        <div style="color: var(--text-muted);">{{ error }}</div>
-        <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
-        <DropZone @file-dropped="handleFileDropped" />
+        
+        <!-- Error state -->
+        <div v-if="appState === 'error'" class="error-state" data-testid="error-state">
+          <div style="color: var(--text-muted);">{{ error }}</div>
+          <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
+          <DropZone @file-dropped="handleFileDropped" />
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.app-container {
+.app-root {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
+  height: 100vh;
+  width: 100vw;
+  position: relative;
+  overflow-x: hidden;
 }
 
-.main-layout {
+.sidebar-full {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 240px;
+  z-index: 1;
+  transition: width var(--t-slide) ease;
+}
+
+.sidebar-full.collapsed {
+  width: 40px;
+}
+
+.main-area {
+  flex: 1;
+  margin-left: 240px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  transition: margin-left var(--t-slide) ease;
+}
+
+.main-area.sidebar-collapsed {
+  margin-left: 40px;
+}
+
+.content-area {
   flex: 1;
   padding: var(--s4);
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+  scrollbar-width: none;
+}
+
+.content-area::-webkit-scrollbar {
+  display: none;
 }
 
 .empty-state {
@@ -332,20 +377,10 @@ async function handleFileDropped(file) {
   display: inline-block;
 }
 
-.result-layout {
+.result-content {
   display: flex;
-  gap: var(--s4);
+  flex-direction: column;
   height: 100%;
-}
-
-.sidebar-column {
-  width: 240px;
-  flex-shrink: 0;
-}
-
-.main-column {
-  flex: 1;
-  overflow: auto;
 }
 
 .error-state {
