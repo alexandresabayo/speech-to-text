@@ -38,6 +38,10 @@ describe('App', () => {
           },
           Topbar: {
             template: '<div data-testid="topbar">Topbar</div>'
+          },
+          ExportToolbar: {
+            template: '<div data-testid="export-toolbar">ExportToolbar</div>',
+            props: ['transcript', 'metadata', 'paragraphs']
           }
         }
       }
@@ -113,5 +117,24 @@ describe('App', () => {
     expect(paragraphs.length).toBeGreaterThan(0)
     expect(paragraphs[0].text()).toContain('SPEAKER_00')
     expect(paragraphs[0].text()).toContain('partial text')
+  })
+
+  it('displays ExportToolbar in result state', async () => {
+    const wrapper = createWrapper()
+    
+    // Set transcript and metadata to trigger result state
+    wrapper.vm.transcript = {
+      segments: [
+        { start: 0, end: 1, text: 'test transcript', speaker: 'SPEAKER_00' }
+      ]
+    }
+    wrapper.vm.metadata = { filename: 'test.mp3', model: 'test-model' }
+    wrapper.vm.paragraphs = 'SPEAKER_00: test transcript'
+    wrapper.vm.isProcessing = false
+    
+    await wrapper.vm.$nextTick()
+    
+    // Should show ExportToolbar
+    expect(wrapper.find('[data-testid="export-toolbar"]').exists()).toBe(true)
   })
 })

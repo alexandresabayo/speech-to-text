@@ -5,6 +5,7 @@ import DropZone from './components/DropZone.vue'
 import ProcessingState from './components/ProcessingState.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import ResultState from './components/ResultState.vue'
+import ExportToolbar from './components/ExportToolbar.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
 import { ColorAssignment } from './utils/ColorAssignment'
 
@@ -277,6 +278,13 @@ async function handleFileDropped(file) {
           />
         </div>
         <div class="main-column">
+          <ExportToolbar 
+            v-if="transcript || partialTranscript" 
+            :transcript="transcript" 
+            :metadata="metadata" 
+            :paragraphs="paragraphs" 
+            data-testid="export-toolbar"
+          />
           <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
           <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
         </div>
