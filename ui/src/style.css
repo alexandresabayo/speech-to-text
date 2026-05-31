@@ -59,29 +59,15 @@ html, body {
   flex-direction: column;
 }
 
-/* Focus states for WCAG AA compliance (minimum 3:1 contrast) */
-/* Focus ring uses accent-fg color (#8fba93) on dark backgrounds */
+/* Focus states - all highlights removed per user request */
 button:focus,
 input:focus,
 select:focus,
-[tabindex]:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
-}
-
-/* Focus-visible for keyboard navigation only */
+[tabindex]:focus,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
-}
-
-/* Remove default focus outline for mouse users */
-button:focus:not(:focus-visible),
-input:focus:not(:focus-visible),
-select:focus:not(:focus-visible) {
   outline: none;
 }
 

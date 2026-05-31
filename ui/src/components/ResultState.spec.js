@@ -138,7 +138,7 @@ describe('ResultState', () => {
   })
 
   it('displays paragraphs when provided', () => {
-    const paragraphs = "SPEAKER_00: Hello\nSPEAKER_01: World"
+    const paragraphs = "[0.00] SPEAKER_00: Hello\n[2.50] SPEAKER_01: World"
     const wrapper = createWrapper({ paragraphs })
     const paragraphElements = wrapper.findAll('[data-testid="paragraph"]')
     expect(paragraphElements).toHaveLength(2)

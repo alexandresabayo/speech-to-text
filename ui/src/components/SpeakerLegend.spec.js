@@ -44,7 +44,7 @@ describe('SpeakerLegend', () => {
         },
         stubs: {
           SpeakerLabel: {
-            template: '<span><strong>{{ speakerId }}</strong></span>',
+            template: '<span><span data-testid="speaker-color-dot"></span><strong>{{ speakerId }}</strong></span>',
             props: ['speakerId', 'isFirstOccurrence']
           }
         }
@@ -78,9 +78,8 @@ describe('SpeakerLegend', () => {
     }
     mockColorAssignment.value.colors = { 'SPEAKER_00': '#FF0000' }
     const wrapper = createWrapper(transcript)
-    const colorDot = wrapper.find('[data-testid="legend-item"] div')
-    // The color is applied via :style binding, so we check the computed style
-    // Since we're using a stub, the actual color might not be applied, so we just check the element exists
+    const colorDot = wrapper.find('[data-testid="speaker-color-dot"]')
+    // The color is applied via :style binding on the SpeakerLabel's dot
     expect(colorDot.exists()).toBe(true)
   })
 

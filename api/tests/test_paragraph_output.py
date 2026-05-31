@@ -4,13 +4,12 @@ import pytest
 from api.models import Paragraph, Segment, Transcript
 
 
-def test_render_for_display_no_timestamps():
+def test_render_for_display_includes_timestamps():
     paragraphs = [
         Paragraph(speaker="SPEAKER_00", start=0.0, words=["hello", "world"], preceded_by_long_silence=False),
     ]
     output = Paragraph.render_for_display(paragraphs)
-    assert "0.0" not in output
-    assert "SPEAKER_00: hello world" in output
+    assert "[0.00] SPEAKER_00: hello world" in output
 
 
 def test_long_silence_adds_blank_line():

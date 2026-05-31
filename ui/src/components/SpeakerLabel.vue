@@ -109,8 +109,7 @@ function handleBlur() {
 }
 
 .speaker-name:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .speaker-color-dot {
@@ -135,8 +134,7 @@ function handleBlur() {
 }
 
 .speaker-edit-input:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 </style>
 

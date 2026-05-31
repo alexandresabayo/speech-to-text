@@ -101,8 +101,7 @@ function triggerFileInput() {
 }
 
 .drop-zone:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .drop-zone svg {
@@ -137,8 +136,7 @@ function triggerFileInput() {
 }
 
 .browse-link:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .format-pills {

@@ -48,12 +48,13 @@ const paragraphData = computed(() => {
     // Parse paragraphs into lines
     const lines = paragraphsRef.value.split('\n').filter(line => line.trim())
     return lines.map(line => {
-      const match = line.match(/^([A-Z0-9_]+):\s*(.+)$/)
+      // Match format: [timestamp] SPEAKER: text
+      const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
       if (match) {
         return {
-          speaker: match[1],
-          text: match[2],
-          timestamp: null
+          speaker: match[2],
+          text: match[3],
+          timestamp: parseFloat(match[1])
         }
       }
       return null
@@ -103,26 +104,30 @@ function isFirstOccurrence(speakerId, index) {
         data-testid="paragraph"
         class="paragraph-row"
       >
-        <!-- Timestamp -->
-        <span 
-          v-if="para.timestamp !== null" 
-          class="timestamp" 
-          data-testid="timestamp"
-        >
-          {{ formatTimestamp(para.timestamp) }}
-        </span>
-        <span v-else class="timestamp-placeholder" data-testid="timestamp"></span>
+        <!-- Left column: Timestamp -->
+        <div class="timestamp-cell">
+          <span 
+            v-if="para.timestamp !== null" 
+            class="timestamp" 
+            data-testid="timestamp"
+          >
+            {{ formatTimestamp(para.timestamp) }}
+          </span>
+          <span v-else class="timestamp-placeholder" data-testid="timestamp"></span>
+        </div>
         
-        <!-- Speaker -->
-        <SpeakerLabel 
-          :speakerId="para.speaker" 
-          :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
-        />
-        
-        <!-- Text -->
-        <span class="paragraph-text" data-testid="paragraph-text">
-          {{ para.text }}
-        </span>
+        <!-- Right column: Speaker + Text stacked -->
+        <div class="content-cell">
+          <div class="speaker-wrapper">
+            <SpeakerLabel 
+              :speakerId="para.speaker" 
+              :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
+            />
+          </div>
+          <span class="paragraph-text" data-testid="paragraph-text">
+            {{ para.text }}
+          </span>
+        </div>
         
         <!-- Row separator (except last) -->
         <div v-if="index < paragraphData.length - 1" class="row-separator" data-testid="row-separator"></div>
@@ -144,11 +149,15 @@ function isFirstOccurrence(speakerId, index) {
 
 .paragraph-row {
   display: flex;
-  align-items: flex-start;
-  gap: var(--s2);
+  gap: var(--s3);
   padding: var(--s4) 0;
   position: relative;
   animation: fadeUp 0.3s ease forwards;
+}
+
+.timestamp-cell {
+  flex-shrink: 0;
+  padding-top: 2px;
 }
 
 .timestamp {
@@ -156,19 +165,27 @@ function isFirstOccurrence(speakerId, index) {
   font-size: 11px;
   color: var(--accent-fg);
   min-width: 56px;
-  flex-shrink: 0;
 }
 
 .timestamp-placeholder {
   min-width: 56px;
-  flex-shrink: 0;
+}
+
+.content-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.speaker-wrapper {
+  display: inline-block;
 }
 
 .paragraph-text {
   font-size: 13px;
   line-height: 1.72;
   color: var(--text);
-  flex: 1;
 }
 
 .row-separator {
@@ -183,8 +200,7 @@ function isFirstOccurrence(speakerId, index) {
 
 /* Focus states for interactive elements within ResultState */
 .paragraph-row:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 
 @keyframes fadeUp {

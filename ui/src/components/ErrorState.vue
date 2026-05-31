@@ -97,8 +97,7 @@ function handleRetry() {
 }
 
 .cta-button:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .text-center {

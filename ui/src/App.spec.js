@@ -33,11 +33,8 @@ describe('App', () => {
             props: ['speakerId', 'isFirstOccurrence']
           },
           Topbar: {
-            template: '<div data-testid="topbar">Topbar</div>'
-          },
-          ExportToolbar: {
-            template: '<div data-testid="export-toolbar">ExportToolbar</div>',
-            props: ['transcript', 'metadata', 'paragraphs']
+            template: '<div data-testid="topbar"><span>Transcription App</span><div data-testid="export-controls" v-if="transcript"></div></div>',
+            props: ['transcript', 'partialTranscript', 'metadata', 'paragraphs']
           },
           Sidebar: {
             template: '<div data-testid="sidebar-component">Sidebar</div>',
@@ -126,7 +123,7 @@ describe('App', () => {
     expect(resultState.exists()).toBe(true)
   })
 
-  it('displays ExportToolbar in result state', async () => {
+  it('displays export controls in topbar in result state', async () => {
     const wrapper = createWrapper()
     
     // Set transcript and metadata to trigger result state
@@ -141,8 +138,11 @@ describe('App', () => {
     
     await wrapper.vm.$nextTick()
     
-    // Should show ExportToolbar
-    expect(wrapper.find('[data-testid="export-toolbar"]').exists()).toBe(true)
+    // Should show export controls in topbar
+    const topbar = wrapper.find('[data-testid="topbar"]')
+    expect(topbar.exists()).toBe(true)
+    // The Topbar stub shows export-controls when transcript is present
+    expect(topbar.find('[data-testid="export-controls"]').exists()).toBe(true)
   })
 
   it('sidebar has responsive behavior classes', () => {

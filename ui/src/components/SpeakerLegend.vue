@@ -75,10 +75,6 @@ function isFirstOccurrence(speakerId) {
         class="legend-item"
         data-testid="legend-item"
       >
-        <div
-          class="color-swatch"
-          :style="{ backgroundColor: getSpeakerColor(speakerId) }"
-        ></div>
         <SpeakerLabel
           :speakerId="speakerId"
           :isFirstOccurrence="isFirstOccurrence(speakerId)"
@@ -105,14 +101,5 @@ function isFirstOccurrence(speakerId) {
 
 .legend-item {
   margin-bottom: var(--s2);
-  display: flex;
-  align-items: center;
-}
-
-.color-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-sm);
-  margin-right: var(--s2);
 }
 </style>

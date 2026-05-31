@@ -71,12 +71,12 @@ class Paragraph(BaseModel):
     
     @staticmethod
     def render_for_display(paragraphs: list["Paragraph"]) -> str:
-        """Render paragraphs for display without timestamps."""
+        """Render paragraphs for display with timestamps."""
         output_lines = []
         for i, p in enumerate(paragraphs):
             if p.preceded_by_long_silence and i > 0:
                 output_lines.append("")
-            output_lines.append(f"{p.speaker}: {' '.join(p.words)}")
+            output_lines.append(f"[{p.start:.2f}] {p.speaker}: {' '.join(p.words)}")
         return "\n".join(output_lines)
 
 

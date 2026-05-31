@@ -153,12 +153,8 @@ function isFirstOccurrence(speakerId) {
               v-for="speakerId in getSpeakerIdsInOrder()"
               :key="speakerId"
               data-testid="legend-item"
-              style="margin-bottom: var(--s2); display: flex; align-items: center;"
+              style="margin-bottom: var(--s2);"
             >
-              <div
-                style="width: 12px; height: 12px; border-radius: 2px; margin-right: var(--s2);"
-                :style="{ backgroundColor: getSpeakerColor(speakerId) }"
-              ></div>
               <SpeakerLabel
                 :speakerId="speakerId"
                 :isFirstOccurrence="isFirstOccurrence(speakerId)"
@@ -222,7 +218,6 @@ function isFirstOccurrence(speakerId) {
 }
 
 .collapse-toggle:focus {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: -2px;
+  outline: none;
 }
 </style>

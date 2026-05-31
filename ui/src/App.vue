@@ -5,7 +5,6 @@ import DropZone from './components/DropZone.vue'
 import ProcessingState from './components/ProcessingState.vue'
 import Sidebar from './components/Sidebar.vue'
 import ResultState from './components/ResultState.vue'
-import ExportToolbar from './components/ExportToolbar.vue'
 import ErrorState from './components/ErrorState.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
 import { ColorAssignment } from './utils/ColorAssignment'
@@ -301,7 +300,13 @@ async function handleFileDropped(file) {
     
     <!-- Main area - takes remaining space -->
     <div class="main-area" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
-      <Topbar data-testid="topbar" />
+      <Topbar 
+        data-testid="topbar"
+        :transcript="transcript"
+        :partialTranscript="partialTranscript"
+        :metadata="metadata"
+        :paragraphs="paragraphs"
+      />
       
       <div class="content-area">
         <!-- Empty state: just DropZone -->
@@ -324,13 +329,6 @@ async function handleFileDropped(file) {
         
         <!-- Result state -->
         <div v-if="appState === 'result'" class="result-content">
-          <ExportToolbar 
-            v-if="transcript || partialTranscript" 
-            :transcript="transcript" 
-            :metadata="metadata" 
-            :paragraphs="paragraphs" 
-            data-testid="export-toolbar"
-          />
           <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
           <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
         </div>
