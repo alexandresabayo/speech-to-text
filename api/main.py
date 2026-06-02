@@ -9,7 +9,7 @@ import asyncio
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Response
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
 import warnings
@@ -38,15 +38,17 @@ app.add_middleware(
 # Import JobConfiguration for default config
 from api.models import JobConfiguration
 
-# Default job configuration (hardcoded per PRD #009, Option D)
-_DEFAULT_JOB_CONFIG = JobConfiguration(
-    asr_model="openai/whisper-large-v3-turbo",
-    language="english",
-    num_speakers=2,
-)
+
 
 # Allowed audio file extensions
 ALLOWED_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
+
+# Allowed ASR models (allowlist for validation)
+ALLOWED_MODELS = {
+    "openai/whisper-large-v3-turbo",
+    "openai/whisper-large-v3",
+    "openai/whisper-large-v2",
+}
 
 # Audio directory - resolved at runtime
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
@@ -115,7 +117,9 @@ def _process_job_with_sse(
     audio_path: str,
     event_queue: queue.Queue,
     num_speakers: int = 2,
-    original_filename: str = None
+    original_filename: str = None,
+    model: str = "openai/whisper-large-v3-turbo",
+    language: str = "english"
 ) -> None:
     """Process a job and emit SSE events to the provided queue.
     
@@ -125,6 +129,8 @@ def _process_job_with_sse(
         event_queue: Queue to send SSE events to
         num_speakers: Number of expected speakers
         original_filename: Original uploaded filename for metadata
+        model: ASR model to use
+        language: Language for transcription
     """
     from api.asr import asr_only, assemble_paragraphs
     from api.diarization import diarize
@@ -208,8 +214,8 @@ def _process_job_with_sse(
         # Step 2: ASR
         from api.models import JobConfiguration
         config = JobConfiguration(
-            asr_model="openai/whisper-large-v3-turbo",
-            language="english",
+            asr_model=model,
+            language=language,
             num_speakers=num_speakers
         )
         
@@ -382,17 +388,38 @@ def health(full: bool = False):
 
 
 @app.post("/api/upload")
-async def upload(request: Request, file: UploadFile = File(...)):
+async def upload(
+    request: Request,
+    file: UploadFile = File(...),
+    model: str = Form("openai/whisper-large-v3-turbo"),
+    language: str = Form("english"),
+    num_speakers: int = Form(2)
+):
     """Accept audio file upload and process with SSE streaming.
     
     Returns an SSE stream with step progress events and final results.
     
+    - Accepts model, language, num_speakers as Form parameters with defaults
     - Returns Content-Type: text/event-stream
     - Emits step start/complete events for 3 processing steps
     - Emits chunk events during transcription for progress tracking
     - Emits done event with transcript and paragraphs on completion
     - Emits error event with partial transcript on failure
     """
+    # Validate model against allowlist
+    if model not in ALLOWED_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown model: {model}. Allowed models: {', '.join(sorted(ALLOWED_MODELS))}"
+        )
+    
+    # Validate num_speakers range (1-10)
+    if num_speakers < 1 or num_speakers > 10:
+        raise HTTPException(
+            status_code=400,
+            detail=f"num_speakers must be between 1 and 10, got {num_speakers}"
+        )
+    
     # Validate file extension first (fast check)
     if Path(file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -446,7 +473,7 @@ async def upload(request: Request, file: UploadFile = File(...)):
     import threading
     thread = threading.Thread(
         target=_process_job_with_sse,
-        args=(job_id, str(audio_path), event_queue, _DEFAULT_JOB_CONFIG.num_speakers, file.filename),
+        args=(job_id, str(audio_path), event_queue, num_speakers, file.filename, model, language),
         daemon=True
     )
     thread.start()

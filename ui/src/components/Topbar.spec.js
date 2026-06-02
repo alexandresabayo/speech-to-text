@@ -14,7 +14,7 @@ describe('Topbar', () => {
 
   it('displays app name on the left', () => {
     const wrapper = mount(Topbar)
-    expect(wrapper.text()).toContain('Transcription App')
+    expect(wrapper.text()).toContain('Speech to Text')
   })
 
   it('has a connectivity dot indicator on the right', () => {
@@ -101,5 +101,13 @@ describe('Topbar', () => {
     await vi.advanceTimersByTimeAsync(3000)
 
     expect(callCount).toBe(2)
+  })
+
+  it('emits home event when app name is clicked', async () => {
+    const wrapper = mount(Topbar)
+    const appName = wrapper.find('[data-testid="app-name"]')
+    expect(appName.exists()).toBe(true)
+    await appName.trigger('click')
+    expect(wrapper.emitted('home')).toBeTruthy()
   })
 })

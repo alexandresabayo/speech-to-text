@@ -21,20 +21,17 @@ const props = defineProps({
   }
 })
 
-// Inject speaker display mapping and color assignment
 const speakerDisplayMapping = inject('speakerDisplayMapping', null)
 const colorAssignment = inject('colorAssignment', null)
 
 const paragraphsRef = ref(null)
 
-// Use paragraphs provided via prop from SSE mode
 watch(() => props.paragraphs, (p) => {
   if (p) {
     paragraphsRef.value = p
   }
 }, { immediate: true })
 
-// Format timestamp as HH:MM:SS
 function formatTimestamp(seconds) {
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
@@ -42,13 +39,10 @@ function formatTimestamp(seconds) {
   return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-// Convert segments to paragraph format
 const paragraphData = computed(() => {
   if (paragraphsRef.value) {
-    // Parse paragraphs into lines
     const lines = paragraphsRef.value.split('\n').filter(line => line.trim())
     return lines.map(line => {
-      // Match format: [timestamp] SPEAKER: text
       const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
       if (match) {
         return {
@@ -60,7 +54,7 @@ const paragraphData = computed(() => {
       return null
     }).filter(Boolean)
   }
-  
+
   if (props.partialTranscript?.segments?.length > 0) {
     return props.partialTranscript.segments.map(seg => ({
       speaker: seg.speaker,
@@ -68,7 +62,7 @@ const paragraphData = computed(() => {
       timestamp: seg.start
     }))
   }
-  
+
   if (props.transcript?.segments?.length > 0) {
     return props.transcript.segments.map(seg => ({
       speaker: seg.speaker,
@@ -76,11 +70,10 @@ const paragraphData = computed(() => {
       timestamp: seg.start
     }))
   }
-  
+
   return []
 })
 
-// Track first occurrence for speaker label
 function isFirstOccurrence(speakerId, index) {
   if (index === 0) return true
   for (let i = 0; i < index; i++) {
@@ -95,32 +88,30 @@ function isFirstOccurrence(speakerId, index) {
 <template>
   <div data-testid="result-state" class="result-state">
     <h2 v-if="partialTranscript">Partial Transcript (Error occurred)</h2>
-    <h2 v-else>Transcript</h2>
-    
     <div v-if="paragraphData.length > 0" class="paragraphs-container">
-      <div 
-        v-for="(para, index) in paragraphData" 
+      <div
+        v-for="(para, index) in paragraphData"
         :key="index"
         data-testid="paragraph"
         class="paragraph-row"
       >
         <!-- Left column: Timestamp -->
         <div class="timestamp-cell">
-          <span 
-            v-if="para.timestamp !== null" 
-            class="timestamp" 
+          <span
+            v-if="para.timestamp !== null"
+            class="timestamp"
             data-testid="timestamp"
           >
             {{ formatTimestamp(para.timestamp) }}
           </span>
           <span v-else class="timestamp-placeholder" data-testid="timestamp"></span>
         </div>
-        
+
         <!-- Right column: Speaker + Text stacked -->
         <div class="content-cell">
           <div class="speaker-wrapper">
-            <SpeakerLabel 
-              :speakerId="para.speaker" 
+            <SpeakerLabel
+              :speakerId="para.speaker"
               :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
             />
           </div>
@@ -128,7 +119,7 @@ function isFirstOccurrence(speakerId, index) {
             {{ para.text }}
           </span>
         </div>
-        
+
         <!-- Row separator (except last) -->
         <div v-if="index < paragraphData.length - 1" class="row-separator" data-testid="row-separator"></div>
       </div>
@@ -198,7 +189,6 @@ function isFirstOccurrence(speakerId, index) {
   margin: 0 calc(-1 * var(--s4));
 }
 
-/* Focus states for interactive elements within ResultState */
 .paragraph-row:focus {
   outline: none;
 }

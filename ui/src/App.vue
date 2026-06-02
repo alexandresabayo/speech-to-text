@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, provide, watch, onMounted, onUnmounted } from 'vue'
 import Topbar from './components/Topbar.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 import DropZone from './components/DropZone.vue'
 import ProcessingState from './components/ProcessingState.vue'
 import Sidebar from './components/Sidebar.vue'
@@ -9,20 +10,16 @@ import ErrorState from './components/ErrorState.vue'
 import SpeakerDisplayMapping from './utils/SpeakerDisplayMapping'
 import { ColorAssignment } from './utils/ColorAssignment'
 
-// Default to localhost for local development
 const API_HOST = import.meta.env.VITE_API_HOST || 'http://localhost:8000'
 const API_BASE = `${API_HOST}/api`
 
-// State machine: empty, processing, result, error
 const appState = ref('empty')
 const sidebarCollapsed = ref(true)
 
-// Responsive: auto-collapse sidebar below 900px
 const isMobileViewport = ref(false)
 
 function checkViewport() {
   isMobileViewport.value = window.innerWidth < 900
-  // Auto-collapse on mobile
   if (isMobileViewport.value) {
     sidebarCollapsed.value = true
   }
@@ -37,14 +34,12 @@ onUnmounted(() => {
   window.removeEventListener('resize', checkViewport)
 })
 
-// Auto-expand sidebar when result state is active (only on desktop)
 watch(() => appState.value, (newState) => {
   if (newState === 'result' && metadata.value && transcript.value && !isMobileViewport.value) {
     sidebarCollapsed.value = false
   }
 })
 
-// Also watch for viewport changes to adjust sidebar
 watch(() => isMobileViewport.value, (isMobile) => {
   if (isMobile) {
     sidebarCollapsed.value = true
@@ -66,36 +61,31 @@ const chunkElapsed = ref(null)
 const chunkDuration = ref(null)
 const paragraphs = ref(null)
 
-// Processing settings (model, language, speakers)
 const processingSettings = ref({
-  model: null,
-  language: null,
-  speakers: null
+  model: 'openai/whisper-large-v3-turbo',
+  language: 'english',
+  numSpeakers: 2
 })
 
-// Create speaker display mapping and color assignment utilities
 const speakerDisplayMapping = ref(null)
 const colorAssignment = ref(null)
 
-// Initialize utilities when transcript is available
 function initUtilitiesFromTranscript(transcriptSegments) {
   const mapping = new SpeakerDisplayMapping()
   const colors = new ColorAssignment()
-  
+
   if (transcriptSegments && transcriptSegments.length > 0) {
     mapping.initFromSegments(transcriptSegments)
     colors.buildIndexFromSegments(transcriptSegments)
   }
-  
+
   speakerDisplayMapping.value = mapping
   colorAssignment.value = colors
 }
 
-// Provide utilities to child components
 provide('speakerDisplayMapping', speakerDisplayMapping)
 provide('colorAssignment', colorAssignment)
 
-// Watch state changes to update appState
 watch([isProcessing, error, transcript, partialTranscript], () => {
   if (error.value) {
     appState.value = 'error'
@@ -113,13 +103,13 @@ function formatStepDisplay(step, total, label) {
 }
 
 function handleRetry() {
-  // Reset to empty state
   error.value = null
   partialTranscript.value = null
   transcript.value = null
   metadata.value = null
   isProcessing.value = false
   appState.value = 'empty'
+  sidebarCollapsed.value = true
 }
 
 function formatChunkDisplay(current, total, elapsed, duration) {
@@ -179,14 +169,15 @@ async function handleFileDropped(file) {
   chunkDuration.value = null
   paragraphs.value = null
 
-  // Reset page title
-  document.title = 'Transcription App'
+  document.title = 'Speech to Text'
 
   try {
-    // Upload file with SSE streaming
     const formData = new FormData()
     formData.append('file', file)
-    
+    formData.append('model', processingSettings.value.model)
+    formData.append('language', processingSettings.value.language)
+    formData.append('num_speakers', processingSettings.value.numSpeakers)
+
     const response = await fetch(`${API_BASE}/upload`, {
       method: 'POST',
       body: formData,
@@ -194,42 +185,36 @@ async function handleFileDropped(file) {
         'Accept': 'text/event-stream'
       }
     })
-    
+
     if (!response.ok) {
-      // For non-2xx responses, try to get error message
       let errorMsg = 'Upload failed'
       try {
         const errorData = await response.json()
         errorMsg = errorData.detail || errorMsg
       } catch {
-        // If we can't parse JSON, use the status text
         errorMsg = response.statusText || errorMsg
       }
       throw new Error(errorMsg)
     }
-    
-    // Check if we got SSE stream
+
     if (response.headers.get('content-type')?.includes('text/event-stream')) {
-      // Use SSE streaming
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
-      
+
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
-        
+
         const chunk = decoder.decode(value, { stream: true })
-        // Process each complete event (separated by \n\n)
         const events = chunk.split('\n\n').filter(e => e.trim())
-        
+
         for (const event of events) {
-          // Parse "data: <json>" format
           const jsonStart = event.indexOf('data: ')
           if (jsonStart !== -1) {
             const jsonStr = event.slice(jsonStart + 6).trim()
             try {
               const eventData = JSON.parse(jsonStr)
-              
+
               if (eventData.type === 'step') {
                 currentStep.value = eventData.step
                 currentStepLabel.value = eventData.label || currentStepLabel.value
@@ -249,25 +234,22 @@ async function handleFileDropped(file) {
                 jobId.value = eventData.job_id
                 transcript.value = eventData.transcript
                 metadata.value = eventData.metadata || null
-                // In SSE mode, paragraphs are included in the done event
                 if (eventData.paragraphs) {
-                  // Store paragraphs separately for ResultState
                   paragraphs.value = eventData.paragraphs
                 }
-                // Initialize speaker display mapping and color assignment
                 if (transcript.value && transcript.value.segments) {
                   initUtilitiesFromTranscript(transcript.value.segments)
                 }
                 isProcessing.value = false
-                document.title = 'Transcription App'
-                return // Exit the processing loop
+                document.title = 'Speech to Text'
+                return
               } else if (eventData.type === 'error') {
                 jobId.value = eventData.job_id
                 error.value = eventData.message || 'Processing error'
                 partialTranscript.value = eventData.partial_transcript || null
                 isProcessing.value = false
-                document.title = 'Transcription App'
-                return // Exit the processing loop
+                document.title = 'Speech to Text'
+                return
               }
             } catch (e) {
               console.error('Failed to parse SSE event:', e)
@@ -284,60 +266,59 @@ async function handleFileDropped(file) {
     }
   }
 }
-
 </script>
 
 <template>
   <div class="app-root">
-    <!-- Sidebar - full height, fixed to left edge, always visible as thin strip -->
-    <Sidebar 
-      v-model="sidebarCollapsed" 
-      :metadata="metadata" 
+    <Sidebar
+      v-model="sidebarCollapsed"
+      :metadata="metadata"
       :transcript="transcript"
       data-testid="sidebar-component"
       :class="['sidebar-full', { 'collapsed': sidebarCollapsed }]"
     />
-    
-    <!-- Main area - takes remaining space -->
+
     <div class="main-area" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
-      <Topbar 
+      <Topbar
         data-testid="topbar"
         :transcript="transcript"
         :partialTranscript="partialTranscript"
         :metadata="metadata"
         :paragraphs="paragraphs"
+        @home="handleRetry"
       />
-      
+
       <div class="content-area">
-        <!-- Empty state: just DropZone -->
+        <!-- Empty state -->
         <div v-if="appState === 'empty'" class="empty-state">
           <DropZone @file-dropped="handleFileDropped" />
+          <SettingsPanel v-model="processingSettings" />
         </div>
-        
-        <!-- Processing state: show ProcessingState component -->
-        <ProcessingState 
-          v-if="appState === 'processing'" 
-          :current-step="currentStep" 
-          :current-step-label="currentStepLabel" 
-          :current-chunk="currentChunk" 
-          :total-chunks="totalChunks" 
-          :chunk-elapsed="chunkElapsed" 
-          :chunk-duration="chunkDuration" 
+
+        <!-- Processing state -->
+        <ProcessingState
+          v-if="appState === 'processing'"
+          :current-step="currentStep"
+          :current-step-label="currentStepLabel"
+          :current-chunk="currentChunk"
+          :total-chunks="totalChunks"
+          :chunk-elapsed="chunkElapsed"
+          :chunk-duration="chunkDuration"
           :settings="processingSettings"
           data-testid="processing-state"
         />
-        
+
         <!-- Result state -->
         <div v-if="appState === 'result'" class="result-content">
           <ResultState v-if="partialTranscript" :partialTranscript="partialTranscript" data-testid="partial-transcript" />
           <ResultState v-if="transcript && !error" :jobId="jobId" :transcript="transcript" :paragraphs="paragraphs" />
         </div>
-        
+
         <!-- Error state -->
-        <ErrorState 
-          v-if="appState === 'error'" 
-          :error="error" 
-          :partialTranscript="partialTranscript" 
+        <ErrorState
+          v-if="appState === 'error'"
+          :error="error"
+          :partialTranscript="partialTranscript"
           @retry="handleRetry"
         />
       </div>
@@ -397,22 +378,15 @@ async function handleFileDropped(file) {
 }
 
 .empty-state {
+  min-height: 70vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  gap: var(--s4);
 }
 
-.processing-state {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
 
-.spinner {
-  display: inline-block;
-}
 
 .result-content {
   display: flex;

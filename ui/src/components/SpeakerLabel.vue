@@ -102,10 +102,9 @@ function handleBlur() {
   cursor: pointer;
   text-decoration: none;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.05em;
-  text-transform: lowercase;
 }
 
 .speaker-name:focus {

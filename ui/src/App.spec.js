@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import App from './App.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 
 const mockSpeakerDisplayMapping = {
   getDisplayName: (speakerId) => speakerId,
@@ -33,7 +34,7 @@ describe('App', () => {
             props: ['speakerId', 'isFirstOccurrence']
           },
           Topbar: {
-            template: '<div data-testid="topbar"><span>Transcription App</span><div data-testid="export-controls" v-if="transcript"></div></div>',
+            template: '<div data-testid="topbar"><span>Speech to Text</span><div data-testid="export-controls" v-if="transcript"></div></div>',
             props: ['transcript', 'partialTranscript', 'metadata', 'paragraphs']
           },
           Sidebar: {
@@ -48,6 +49,11 @@ describe('App', () => {
             template: '<div data-testid="error-state">Error: {{ error }}<div v-if="partialTranscript" data-testid="partial-transcript">Partial</div><button @click="$emit(\'retry\')">Retry</button></div>',
             props: ['error', 'partialTranscript'],
             emits: ['retry']
+          },
+          SettingsPanel: {
+            template: '<div data-testid="settings-panel">SettingsPanel</div>',
+            props: ['modelValue'],
+            emits: ['update:modelValue']
           },
           DropZone: {
             template: '<div data-testid="drop-zone">DropZone</div>',
@@ -73,9 +79,40 @@ describe('App', () => {
     expect(wrapper.vm.appState).toBe('empty')
   })
 
+  it('has processingSettings initialized with defaults', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.vm.processingSettings).toEqual({
+      model: 'openai/whisper-large-v3-turbo',
+      language: 'english',
+      numSpeakers: 2
+    })
+  })
+
   it('renders DropZone component in empty state', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="drop-zone"]').exists()).toBe(true)
+  })
+
+  it('renders SettingsPanel component in empty state', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.find('[data-testid="settings-panel"]').exists()).toBe(true)
+  })
+
+  it('renders SettingsPanel above DropZone in empty state', () => {
+    const wrapper = createWrapper()
+    const settingsPanel = wrapper.find('[data-testid="settings-panel"]')
+    const dropZone = wrapper.find('[data-testid="drop-zone"]')
+    expect(settingsPanel.exists()).toBe(true)
+    expect(dropZone.exists()).toBe(true)
+    // Verify SettingsPanel appears before DropZone in the DOM
+    const emptyState = wrapper.find('.empty-state')
+    expect(emptyState.exists()).toBe(true)
+    const html = emptyState.html()
+    const settingsPos = html.indexOf('data-testid="settings-panel"')
+    const dropZonePos = html.indexOf('data-testid="drop-zone"')
+    expect(settingsPos).toBeGreaterThan(-1)
+    expect(dropZonePos).toBeGreaterThan(-1)
+    expect(settingsPos).toBeLessThan(dropZonePos)
   })
 
   it('shows processing state when file is dropped with non-SSE response', async () => {

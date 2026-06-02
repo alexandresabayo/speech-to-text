@@ -257,11 +257,13 @@ def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, m
 
 @patch("soundfile.read")
 @patch("api.diarization.diarize")
+@patch("api.asr.asr_only")
+@patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_diarize, mock_sf_read):
+def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
     """POST /api/upload with SSE and multi-speaker emits correct step labels."""
     from api.main import app
-    from api.models import Transcript
+    from api.models import Transcript, Segment
     import json
     import numpy as np
     
@@ -270,12 +272,17 @@ def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_diarize, mock_
     # Setup mocks for soundfile.read
     mock_sf_read.return_value = (np.zeros(44100, dtype=np.float32), 44100)
     
-    # Setup mocks for multi-speaker (num_speakers=2 from _DEFAULT_JOB_CONFIG)
+    # Setup mocks for multi-speaker (num_speakers=2 from defaults)
     mock_diarize.return_value = Transcript(segments=[])
+    mock_asr.return_value = Transcript(segments=[
+        Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")
+    ])
+    mock_assemble.return_value = []
     
     response = client.post(
         "/api/upload",
         files={"file": ("test.wav", b"fake-wav-data", "audio/wav")},
+        data={"num_speakers": 2},
         headers={"Accept": "text/event-stream"}
     )
     
@@ -299,7 +306,7 @@ def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_diarize, mock_
     
     assert len(step_starts) >= 3
     # Check first step label for multi-speaker
-    assert step_starts[0]['label'] == "Speaker diarization"
+    assert step_starts[0]['label'] == "Speaker detection"
 
 
 def test_get_step_labels_multi_speaker():
@@ -307,7 +314,7 @@ def test_get_step_labels_multi_speaker():
     from api.main import _get_step_labels
     
     labels = _get_step_labels(2)
-    assert labels == ["Speaker diarization", "Transcribing", "Assembling transcript"]
+    assert labels == ["Speaker detection", "Transcribing", "Assembling transcript"]
 
 
 def test_get_step_labels_single_speaker():

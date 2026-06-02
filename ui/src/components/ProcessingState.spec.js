@@ -66,7 +66,7 @@ describe('ProcessingState', () => {
   })
 
   it('renders settings display when model provided', () => {
-    const props = { ...defaultProps, settings: { model: 'whisper-1', language: 'en', speakers: 2 } }
+    const props = { ...defaultProps, settings: { model: 'whisper-1', language: 'en', numSpeakers: 2 } }
     const wrapper = mount(ProcessingState, { props })
     
     expect(wrapper.find('[data-testid="settings-model"]').exists()).toBe(true)
@@ -88,8 +88,8 @@ describe('ProcessingState', () => {
     expect(languageSetting.text()).toContain('French')
   })
 
-  it('displays speaker count in settings', () => {
-    const props = { ...defaultProps, settings: { speakers: 3 } }
+  it('displays numSpeakers count in settings', () => {
+    const props = { ...defaultProps, settings: { numSpeakers: 3 } }
     const wrapper = mount(ProcessingState, { props })
     const speakersSetting = wrapper.find('[data-testid="settings-speakers"]')
     expect(speakersSetting.text()).toContain('3')

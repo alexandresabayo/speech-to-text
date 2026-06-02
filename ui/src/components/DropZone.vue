@@ -13,7 +13,7 @@ function onDrop(event) {
   event.stopPropagation()
   const files = event.dataTransfer?.files
   if (!files || files.length === 0) return
-  
+
   const audioFiles = Array.from(files).filter(isAudioFile)
   if (audioFiles.length > 0) {
     emit('file-dropped', audioFiles[0])
@@ -28,11 +28,10 @@ function onDragOver(event) {
 function onFileSelected(event) {
   const files = event.target?.files
   if (!files || files.length === 0) return
-  
+
   const audioFiles = Array.from(files).filter(isAudioFile)
   if (audioFiles.length > 0) {
     emit('file-dropped', audioFiles[0])
-    // Reset the input so the same file can be selected again
     event.target.value = ''
   }
 }
@@ -46,7 +45,7 @@ function triggerFileInput() {
 </script>
 
 <template>
-  <div 
+  <div
     data-testid="drop-zone"
     class="drop-zone"
     @drop.prevent="onDrop"
@@ -57,12 +56,12 @@ function triggerFileInput() {
       <polyline points="17 8 12 3 7 8"/>
       <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
-    
+
     <span data-testid="drop-text" class="drop-text">Drop audio or</span>
     <button data-testid="browse-link" class="browse-link" @click="triggerFileInput">
       Browse files
     </button>
-    
+
     <div class="format-pills">
       <span data-testid="format-pill-.mp3" class="format-pill">.mp3</span>
       <span data-testid="format-pill-.wav" class="format-pill">.wav</span>
@@ -70,8 +69,8 @@ function triggerFileInput() {
       <span data-testid="format-pill-.ogg" class="format-pill">.ogg</span>
       <span data-testid="format-pill-.flac" class="format-pill">.flac</span>
     </div>
-    
-    <input 
+
+    <input
       id="dropzone-file-input"
       type="file"
       accept=".wav,.flac,.ogg,.mp3,.m4a"
@@ -85,7 +84,8 @@ function triggerFileInput() {
 .drop-zone {
   width: 100%;
   border: 1px dashed var(--border);
-  padding: var(--s7);
+  border-radius: var(--radius-lg);
+  padding: var(--s6);
   text-align: center;
   cursor: pointer;
   transition: all var(--t-fast);
@@ -144,7 +144,6 @@ function triggerFileInput() {
   gap: var(--s2);
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: var(--s2);
 }
 
 .format-pill {
