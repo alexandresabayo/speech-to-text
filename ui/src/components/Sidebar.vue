@@ -26,9 +26,6 @@ function toggleCollapse() {
   emit('update:modelValue', isCollapsed.value)
 }
 
-// Default to collapsed (handled by parent via v-model)
-
-// Watch for external changes to modelValue
 watch(() => props.modelValue, (newVal) => {
   isCollapsed.value = newVal
 })
@@ -50,12 +47,9 @@ function formatNumber(value, decimals = 1) {
 
 function formatModelName(model) {
   if (!model) return 'N/A'
-  // Strip everything up to and including the last '/'
   const base = model.split('/').pop()
-  // Replace hyphens with spaces
   const spaced = base.replace(/-/g, ' ')
-  // Convert to title case
-  return spaced.split(' ').map(word => 
+  return spaced.split(' ').map(word =>
     word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
   ).join(' ')
 }
@@ -96,8 +90,8 @@ function isFirstOccurrence(speakerId) {
 </script>
 
 <template>
-  <div 
-    data-testid="sidebar" 
+  <div
+    data-testid="sidebar"
     class="sidebar"
     :class="{ 'collapsed': isCollapsed }"
     @click="isCollapsed && toggleCollapse"
@@ -105,43 +99,43 @@ function isFirstOccurrence(speakerId) {
     <div class="sidebar-inner">
       <!-- Main Content - visible only when expanded -->
       <div v-show="!isCollapsed" style="flex: 1; overflow: auto;">
-        <!-- Metadata Section - only show if metadata exists -->
+        <!-- Metadata Section -->
         <div v-if="metadata" data-testid="metadata-section" style="padding: var(--s3); border-bottom: 1px solid var(--border);">
-          <div 
+          <div
             data-testid="metadata-title"
-            style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.08em; font-weight: 500; text-transform: uppercase; margin-bottom: var(--s2);"
+            style="color: var(--text-muted); font-size: 14px; letter-spacing: 0.08em; font-weight: 500; margin-bottom: var(--s2);"
           >
             Metadata
           </div>
           <div style="display: flex; flex-direction: column; gap: var(--s2);">
             <div data-testid="metadata-filename">
-              <div style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.05em;">Filename</div>
-              <div style="color: var(--text-dim); margin-top: 2px;">{{ metadata?.filename || 'N/A' }}</div>
+              <div style="color: var(--text-muted); font-size: 12px; letter-spacing: 0.05em;">Filename</div>
+              <div style="color: var(--text-dim); font-size: 12px; margin-top: 2px;">{{ metadata?.filename || 'N/A' }}</div>
             </div>
             <div data-testid="metadata-model">
-              <div style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.05em;">Model</div>
-              <div style="color: var(--text-dim); margin-top: 2px;">{{ formatModelName(metadata?.model) }}</div>
+              <div style="color: var(--text-muted); font-size: 12px; letter-spacing: 0.05em;">Model</div>
+              <div style="color: var(--text-dim); font-size: 12px; margin-top: 2px;">{{ formatModelName(metadata?.model) }}</div>
             </div>
             <div data-testid="metadata-duration">
-              <div style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.05em;">Duration</div>
-              <div style="color: var(--text-dim); margin-top: 2px;">{{ formatDuration(metadata?.duration) }}</div>
+              <div style="color: var(--text-muted); font-size: 12px; letter-spacing: 0.05em;">Duration</div>
+              <div style="color: var(--text-dim); font-size: 12px; margin-top: 2px;">{{ formatDuration(metadata?.duration) }}</div>
             </div>
             <div data-testid="metadata-processing-time">
-              <div style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.05em;">Processing Time</div>
-              <div style="color: var(--text-dim); margin-top: 2px;">{{ metadata?.processing_time ? formatNumber(metadata.processing_time, 1) + 's' : 'N/A' }}</div>
+              <div style="color: var(--text-muted); font-size: 12px; letter-spacing: 0.05em;">Processing time</div>
+              <div style="color: var(--text-dim); font-size: 12px; margin-top: 2px;">{{ metadata?.processing_time ? formatNumber(metadata.processing_time, 1) + 's' : 'N/A' }}</div>
             </div>
             <div v-if="metadata?.gpu" data-testid="metadata-vram">
-              <div style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.05em;">Peak VRAM</div>
-              <div style="color: var(--text-dim); margin-top: 2px;">{{ metadata.gpu.peak_vram_gb ? metadata.gpu.peak_vram_gb.toFixed(2) + ' GB' : 'N/A' }}</div>
+              <div style="color: var(--text-muted); font-size: 12px; letter-spacing: 0.05em;">Peak VRAM</div>
+              <div style="color: var(--text-dim); font-size: 12px; margin-top: 2px;">{{ metadata.gpu.peak_vram_gb ? metadata.gpu.peak_vram_gb.toFixed(2) + ' GB' : 'N/A' }}</div>
             </div>
           </div>
         </div>
 
-        <!-- Legend Section - only show if transcript exists -->
+        <!-- Legend Section -->
         <div v-if="transcript" data-testid="legend-section" style="padding: var(--s3);">
-          <div 
+          <div
             data-testid="legend-title"
-            style="color: var(--text-muted); font-size: 10px; letter-spacing: 0.08em; font-weight: 500; text-transform: uppercase; margin-bottom: var(--s2);"
+            style="color: var(--text-muted); font-size: 14px; letter-spacing: 0.08em; font-weight: 500; margin-bottom: var(--s2);"
           >
             Legend
           </div>
@@ -164,14 +158,15 @@ function isFirstOccurrence(speakerId) {
         </div>
       </div>
 
-      <!-- Collapse Toggle - always visible -->
-      <button 
+      <!-- Collapse Toggle -->
+      <button
         data-testid="collapse-toggle"
         @click.stop="toggleCollapse"
         class="collapse-toggle"
+        :class="{ collapsed: isCollapsed }"
         aria-label="Toggle sidebar"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="collapse-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M15 18l-6-6 6-6"/>
         </svg>
       </button>
@@ -219,5 +214,13 @@ function isFirstOccurrence(speakerId) {
 
 .collapse-toggle:focus {
   outline: none;
+}
+
+.collapse-chevron {
+  transition: transform var(--t-fast);
+}
+
+.collapse-toggle.collapsed .collapse-chevron {
+  transform: rotate(180deg);
 }
 </style>

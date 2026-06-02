@@ -40,7 +40,7 @@ describe('Topbar Export Controls', () => {
   it('renders topbar with app name', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="topbar"]').exists()).toBe(true)
-    expect(wrapper.find('.app-name').text()).toBe('Transcription App')
+    expect(wrapper.find('.app-name').text()).toBe('Speech to Text')
   })
 
   it('does not show export controls when no result is available', () => {
@@ -61,18 +61,14 @@ describe('Topbar Export Controls', () => {
     expect(wrapper.find('[data-testid="export-controls"]').exists()).toBe(true)
   })
 
-  it('renders format select with TXT, JSON, SRT options', () => {
+  it('renders format dropdown trigger', () => {
     const wrapper = createWrapper({
       transcript: { segments: [] },
       metadata: { filename: 'test.mp3' }
     })
-    const select = wrapper.find('[data-testid="format-select"]')
-    expect(select.exists()).toBe(true)
-    const options = select.findAll('option')
-    expect(options.length).toBe(3)
-    expect(options[0].text()).toBe('TXT')
-    expect(options[1].text()).toBe('JSON')
-    expect(options[2].text()).toBe('SRT')
+    const trigger = wrapper.find('[data-testid="format-trigger"]')
+    expect(trigger.exists()).toBe(true)
+    expect(trigger.text()).toContain('TXT')
   })
 
   it('renders copy button', () => {
@@ -115,13 +111,13 @@ describe('Topbar Export Controls', () => {
     expect(exportControls.classes()).toContain('export-controls')
   })
 
-  it('format select has correct styling classes', () => {
+  it('format trigger has correct styling classes', () => {
     const wrapper = createWrapper({
       transcript: { segments: [] },
       metadata: { filename: 'test.mp3' }
     })
-    const select = wrapper.find('[data-testid="format-select"]')
-    expect(select.classes()).toContain('format-select')
+    const trigger = wrapper.find('[data-testid="format-trigger"]')
+    expect(trigger.classes()).toContain('fmt-trigger')
   })
 
   it('copy button renders with correct initial text', () => {
@@ -151,8 +147,8 @@ describe('Topbar Export Controls', () => {
       metadata: { filename: 'test.mp3' }
     })
     
-    const formatSelect = wrapper.find('[data-testid="format-select"]')
-    expect(formatSelect.exists()).toBe(true)
+    const formatTrigger = wrapper.find('[data-testid="format-trigger"]')
+    expect(formatTrigger.exists()).toBe(true)
     
     const copyButton = wrapper.find('[data-testid="copy-button"]')
     expect(copyButton.exists()).toBe(true)

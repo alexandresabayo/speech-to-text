@@ -202,4 +202,44 @@ describe('Sidebar', () => {
     const sidebar = wrapper.find('[data-testid="sidebar"]')
     expect(sidebar.exists()).toBe(true)
   })
+
+  it('collapses and expands with toggle button', async () => {
+    const wrapper = createWrapper()
+    const sidebar = wrapper.find('[data-testid="sidebar"]')
+    const toggle = wrapper.find('[data-testid="collapse-toggle"]')
+
+    // Sidebar starts collapsed by default (modelValue defaults to true)
+    expect(sidebar.classes()).toContain('collapsed')
+
+    // Click to expand
+    await toggle.trigger('click')
+    expect(sidebar.classes()).not.toContain('collapsed')
+
+    // Click to collapse again
+    await toggle.trigger('click')
+    expect(sidebar.classes()).toContain('collapsed')
+  })
+
+  it('collapse toggle has chevron that rotates when collapsed', async () => {
+    const wrapper = createWrapper()
+    const toggle = wrapper.find('[data-testid="collapse-toggle"]')
+    const chevron = wrapper.find('.collapse-chevron')
+
+    expect(chevron.exists()).toBe(true)
+
+    // Sidebar starts collapsed by default, so toggle has collapsed class
+    expect(toggle.classes()).toContain('collapsed')
+
+    // Expand sidebar
+    await toggle.trigger('click')
+
+    // After expand, toggle should not have collapsed class
+    expect(toggle.classes()).not.toContain('collapsed')
+
+    // Collapse sidebar again
+    await toggle.trigger('click')
+
+    // After collapse, toggle should have collapsed class
+    expect(toggle.classes()).toContain('collapsed')
+  })
 })

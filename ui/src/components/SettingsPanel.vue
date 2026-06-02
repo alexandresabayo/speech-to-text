@@ -226,7 +226,6 @@ onUnmounted(() => document.removeEventListener('click', onOutsideClick))
 .sp-trigger-value {
   color: var(--text);
   font-size: 12px;
-  font-weight: 500;
 }
 
 .sp-chevron {
@@ -288,7 +287,6 @@ onUnmounted(() => document.removeEventListener('click', onOutsideClick))
 .sp-menu-item-label {
   font-size: 13px;
   color: var(--text);
-  font-weight: 500;
 }
 
 .sp-menu-item-sub {
