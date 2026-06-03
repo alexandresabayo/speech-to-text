@@ -14,7 +14,7 @@ describe('Topbar', () => {
 
   it('displays app name on the left', () => {
     const wrapper = mount(Topbar)
-    expect(wrapper.text()).toContain('Speech to Text')
+    expect(wrapper.text()).toContain('Speech to text')
   })
 
   it('has a connectivity dot indicator on the right', () => {

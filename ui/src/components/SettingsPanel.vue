@@ -293,6 +293,7 @@ onUnmounted(() => document.removeEventListener('click', onOutsideClick))
   font-size: 10px;
   color: var(--text-muted);
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .sp-menu-item-hint {

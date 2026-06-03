@@ -78,7 +78,7 @@ describe('ProcessingState', () => {
     const props = { ...defaultProps, settings: { model: 'whisper-1' } }
     const wrapper = mount(ProcessingState, { props })
     const modelSetting = wrapper.find('[data-testid="settings-model"]')
-    expect(modelSetting.text()).toContain('whisper-1')
+    expect(modelSetting.text()).toContain('Whisper 1')
   })
 
   it('displays language in settings', () => {

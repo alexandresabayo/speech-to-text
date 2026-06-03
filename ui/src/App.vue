@@ -169,7 +169,7 @@ async function handleFileDropped(file) {
   chunkDuration.value = null
   paragraphs.value = null
 
-  document.title = 'Speech to Text'
+  document.title = 'Speech to text'
 
   try {
     const formData = new FormData()
@@ -241,14 +241,14 @@ async function handleFileDropped(file) {
                   initUtilitiesFromTranscript(transcript.value.segments)
                 }
                 isProcessing.value = false
-                document.title = 'Speech to Text'
+                document.title = 'Speech to text'
                 return
               } else if (eventData.type === 'error') {
                 jobId.value = eventData.job_id
                 error.value = eventData.message || 'Processing error'
                 partialTranscript.value = eventData.partial_transcript || null
                 isProcessing.value = false
-                document.title = 'Speech to Text'
+                document.title = 'Speech to text'
                 return
               }
             } catch (e) {
@@ -333,6 +333,20 @@ async function handleFileDropped(file) {
   width: 100vw;
   position: relative;
   overflow-x: hidden;
+  --sidebar-width: 240px;
+}
+
+.main-area::after {
+  content: '';
+  position: fixed;
+  top: 44px;
+  left: var(--sidebar-width);
+  right: 0;
+  height: 24px;
+  background: linear-gradient(to bottom, var(--bg) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+  transition: left var(--t-slide);
 }
 
 .sidebar-full {
@@ -340,18 +354,19 @@ async function handleFileDropped(file) {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 240px;
+  width: var(--sidebar-width);
   z-index: 1;
   transition: width var(--t-slide);
 }
 
 .sidebar-full.collapsed {
-  width: 40px;
+  --sidebar-width: 40px;
+  width: var(--sidebar-width);
 }
 
 .main-area {
   flex: 1;
-  margin-left: 240px;
+  margin-left: var(--sidebar-width);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -359,7 +374,8 @@ async function handleFileDropped(file) {
 }
 
 .main-area.sidebar-collapsed {
-  margin-left: 40px;
+  --sidebar-width: 40px;
+  margin-left: var(--sidebar-width);
 }
 
 .content-area {

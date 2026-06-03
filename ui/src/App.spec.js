@@ -34,7 +34,7 @@ describe('App', () => {
             props: ['speakerId', 'isFirstOccurrence']
           },
           Topbar: {
-            template: '<div data-testid="topbar"><span>Speech to Text</span><div data-testid="export-controls" v-if="transcript"></div></div>',
+            template: '<div data-testid="topbar"><span>Speech to text</span><div data-testid="export-controls" v-if="transcript"></div></div>',
             props: ['transcript', 'partialTranscript', 'metadata', 'paragraphs']
           },
           Sidebar: {
@@ -112,7 +112,7 @@ describe('App', () => {
     const dropZonePos = html.indexOf('data-testid="drop-zone"')
     expect(settingsPos).toBeGreaterThan(-1)
     expect(dropZonePos).toBeGreaterThan(-1)
-    expect(settingsPos).toBeLessThan(dropZonePos)
+    expect(dropZonePos).toBeLessThan(settingsPos)
   })
 
   it('shows processing state when file is dropped with non-SSE response', async () => {

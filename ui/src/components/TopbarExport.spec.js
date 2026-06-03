@@ -40,7 +40,7 @@ describe('Topbar Export Controls', () => {
   it('renders topbar with app name', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="topbar"]').exists()).toBe(true)
-    expect(wrapper.find('.app-name').text()).toBe('Speech to Text')
+    expect(wrapper.find('.app-name').text()).toBe('Speech to text')
   })
 
   it('does not show export controls when no result is available', () => {
