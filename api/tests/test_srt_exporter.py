@@ -1,6 +1,6 @@
 """Tests for SrtExporter module."""
 
-from api.models import Segment
+from api.models import ExportRequest, Segment, Transcript
 from api.srt_exporter import SrtExporter
 
 
@@ -10,17 +10,29 @@ class TestSrtExporter:
     def test_exports_empty_segments(self):
         """Empty segments list produces empty string."""
         exporter = SrtExporter()
-        result = exporter.export([], {})
+        transcript = Transcript(segments=[])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         assert result == ""
 
     def test_single_segment_format(self):
         """Single segment produces correctly formatted SRT entry."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=1.5, text="Hello world", speaker="SPEAKER_00")
-        ]
-        display_names = {"SPEAKER_00": "Alice"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         lines = result.strip().split("\n")
         assert lines[0] == "1"
@@ -30,13 +42,18 @@ class TestSrtExporter:
     def test_sequential_numbering(self):
         """Entries are numbered sequentially starting at 1."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="First", speaker="SPEAKER_00"),
             Segment(start=1.0, end=2.0, text="Second", speaker="SPEAKER_01"),
             Segment(start=2.0, end=3.0, text="Third", speaker="SPEAKER_00"),
-        ]
-        display_names = {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         assert "1" in result  # First entry
         assert "2" in result  # Second entry
@@ -45,11 +62,16 @@ class TestSrtExporter:
     def test_timestamp_format(self):
         """Timestamps formatted as HH:MM:SS,mmm --> HH:MM:SS,mmm."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=123.456, end=789.012, text="Test", speaker="SPEAKER_00")
-        ]
-        display_names = {"SPEAKER_00": "Alice"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         # 123.456 seconds = 00:02:03,456
         # 789.012 seconds = 00:13:09,012
@@ -58,34 +80,49 @@ class TestSrtExporter:
     def test_speaker_prefix_with_display_name(self):
         """Text is prefixed with display name and colon."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Hello", speaker="SPEAKER_00"),
-        ]
-        display_names = {"SPEAKER_00": "Alice"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         assert "Alice: Hello" in result
 
     def test_uses_raw_speaker_id_when_no_display_name(self):
         """Falls back to raw speaker ID when no display name mapping."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Hello", speaker="SPEAKER_00"),
-        ]
-        display_names = {}  # No mapping
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         assert "SPEAKER_00: Hello" in result
 
     def test_blank_line_between_entries(self):
         """Blank line separates SRT entries."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="First", speaker="SPEAKER_00"),
             Segment(start=1.0, end=2.0, text="Second", speaker="SPEAKER_01"),
-        ]
-        display_names = {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         lines = result.strip().split("\n")
         # Between entries there should be a blank line
@@ -96,12 +133,17 @@ class TestSrtExporter:
     def test_multiple_segments_complete_format(self):
         """Complete SRT format with multiple segments."""
         exporter = SrtExporter()
-        segments = [
+        transcript = Transcript(segments=[
             Segment(start=0.0, end=2.5, text="First segment", speaker="SPEAKER_00"),
             Segment(start=2.5, end=5.0, text="Second segment", speaker="SPEAKER_01"),
-        ]
-        display_names = {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}
-        result = exporter.export(segments, display_names)
+        ])
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
+            format="srt",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         # Verify complete structure
         assert "1" in result

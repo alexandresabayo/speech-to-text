@@ -2,10 +2,7 @@
 
 import pytest
 
-from api.json_exporter import JsonExporter
-from api.models import Segment, Transcript
-from api.srt_exporter import SrtExporter
-from api.text_exporter import TextExporter
+from api.models import ExportRequest, Segment, Transcript
 from api.transcript_exporter import TranscriptExporter
 
 
@@ -18,10 +15,14 @@ class TestTranscriptExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Test", speaker="SPEAKER_00")
         ])
-        metadata = {"filename": "test.wav", "model": "test"}
-        display_names = {}
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={"filename": "test.wav", "model": "test"}
+        )
         
-        result = exporter.export(transcript, display_names, "json", metadata)
+        result = exporter.export(request)
         
         # Should be valid JSON array
         import json
@@ -33,10 +34,14 @@ class TestTranscriptExporter:
         """TXT format delegates to TextExporter."""
         exporter = TranscriptExporter()
         transcript = Transcript(segments=[])
-        metadata = {"filename": "test.wav", "model": "test", "duration": 10.0, "processing_time": 2.0, "gpu": {"device_name": None, "peak_vram_gb": None}}
-        display_names = {}
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="txt",
+            metadata={"filename": "test.wav", "model": "test", "duration": 10.0, "processing_time": 2.0, "gpu": {"device_name": None, "peak_vram_gb": None}}
+        )
         
-        result = exporter.export(transcript, display_names, "txt", metadata)
+        result = exporter.export(request)
         
         # Should contain text export format
         assert "Transcription: test.wav" in result
@@ -48,10 +53,14 @@ class TestTranscriptExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Test", speaker="SPEAKER_00")
         ])
-        metadata = {}
-        display_names = {"SPEAKER_00": "Alice"}
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice"},
+            format="srt",
+            metadata={}
+        )
         
-        result = exporter.export(transcript, display_names, "srt", metadata)
+        result = exporter.export(request)
         
         # Should contain SRT format
         assert "1" in result
@@ -61,10 +70,15 @@ class TestTranscriptExporter:
     def test_raises_error_for_unknown_format(self):
         """Unknown format raises ValueError."""
         exporter = TranscriptExporter()
-        transcript = Transcript(segments=[])
+        request = ExportRequest(
+            transcript=Transcript(segments=[]),
+            display_names={},
+            format="unknown",
+            metadata={}
+        )
         
         with pytest.raises(ValueError, match="Unknown export format"):
-            exporter.export(transcript, {}, "unknown", {})
+            exporter.export(request)
 
     def test_case_insensitive_format(self):
         """Format parameter is case-insensitive."""
@@ -73,11 +87,23 @@ class TestTranscriptExporter:
             Segment(start=0.0, end=1.0, text="Test", speaker="SPEAKER_00")
         ])
         metadata = {"filename": "test.wav", "model": "test", "duration": 10.0, "processing_time": 2.0, "gpu": {"device_name": None, "peak_vram_gb": None}}
-        display_names = {}
         
         # Should work with uppercase
-        result_upper = exporter.export(transcript, display_names, "JSON", metadata)
-        result_lower = exporter.export(transcript, display_names, "json", metadata)
+        request_upper = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="JSON",
+            metadata=metadata
+        )
+        request_lower = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata=metadata
+        )
+        
+        result_upper = exporter.export(request_upper)
+        result_lower = exporter.export(request_lower)
         
         assert result_upper == result_lower
 
@@ -92,13 +118,25 @@ class TestTranscriptExporter:
         display_names = {"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"}
         
         # Test SRT with display names
-        result_srt = exporter.export(transcript, display_names, "srt", metadata)
+        request_srt = ExportRequest(
+            transcript=transcript,
+            display_names=display_names,
+            format="srt",
+            metadata=metadata
+        )
+        result_srt = exporter.export(request_srt)
         assert "Alice: Hello" in result_srt
         assert "Bob: World" in result_srt
         
         # Test JSON ignores display names (uses raw IDs)
         import json
-        result_json = exporter.export(transcript, display_names, "json", metadata)
+        request_json = ExportRequest(
+            transcript=transcript,
+            display_names=display_names,
+            format="json",
+            metadata=metadata
+        )
+        result_json = exporter.export(request_json)
         parsed = json.loads(result_json)
         assert parsed[0]["speaker"] == "SPEAKER_00"
         assert parsed[1]["speaker"] == "SPEAKER_01"
@@ -108,17 +146,34 @@ class TestTranscriptExporter:
         exporter = TranscriptExporter()
         transcript = Transcript(segments=[])
         metadata = {"filename": "test.wav", "model": "test", "duration": 0, "processing_time": 0, "gpu": {"device_name": None, "peak_vram_gb": None}}
-        display_names = {}
         
         # JSON should produce empty array
         import json
-        result_json = exporter.export(transcript, display_names, "json", metadata)
+        request_json = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata=metadata
+        )
+        result_json = exporter.export(request_json)
         assert json.loads(result_json) == []
         
         # SRT should produce empty string
-        result_srt = exporter.export(transcript, display_names, "srt", metadata)
+        request_srt = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="srt",
+            metadata=metadata
+        )
+        result_srt = exporter.export(request_srt)
         assert result_srt == ""
         
         # TXT should still produce header and footer
-        result_txt = exporter.export(transcript, display_names, "txt", metadata)
+        request_txt = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="txt",
+            metadata=metadata
+        )
+        result_txt = exporter.export(request_txt)
         assert "Transcription: test.wav" in result_txt

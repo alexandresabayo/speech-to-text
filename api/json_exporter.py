@@ -6,20 +6,23 @@ No metadata wrapper, no display names, no paragraphs.
 
 import json
 
-from api.models import Transcript
+from api.models import ExportRequest
 
 
 class JsonExporter:
     """Produces canonical JSON output per ADR-0003."""
-    
-    def export(self, transcript: Transcript) -> str:
+
+    def export(self, request: ExportRequest) -> str:
         """Export transcript to canonical JSON format.
-        
+
+        display_names in the request are intentionally ignored — raw speaker
+        IDs are the canonical representation in JSON exports (ADR-0003).
+
         Args:
-            transcript: Transcript containing Segments to export
-            
+            request: ExportRequest containing the Transcript to export
+
         Returns:
-            JSON string representing a flat list of Segment objects
+            JSON string — a flat list of Segment objects
         """
         segments_data = [
             {
@@ -28,6 +31,6 @@ class JsonExporter:
                 "text": seg.text,
                 "speaker": seg.speaker,
             }
-            for seg in transcript.segments
+            for seg in request.transcript.segments
         ]
         return json.dumps(segments_data)

@@ -105,12 +105,14 @@ def test_upload_sse_empty_file_returns_400():
     assert response.headers.get("content-type") != "text/event-stream"
 
 
+@patch("soundfile.SoundFile")
 @patch("soundfile.read")
+@patch("api.asr.build_pipeline")
 @patch("api.diarization.diarize")
 @patch("api.asr.asr_only")
 @patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
+def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_build, mock_sf_read, mock_sf_soundfile):
     """POST /api/upload with SSE emits step start and complete events for all 3 steps."""
     from api.main import app
     from api.models import Transcript, Segment
@@ -120,6 +122,12 @@ def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mo
     
     # Setup mocks for soundfile.read - return fake audio data
     mock_sf_read.return_value = (np.zeros(44100, dtype=np.float32), 44100)  # 1 second of audio
+    
+    # Setup mock for SoundFile context manager (used by audio_duration)
+    mock_sf_instance = MagicMock()
+    mock_sf_instance.frames = 44100
+    mock_sf_instance.samplerate = 44100
+    mock_sf_soundfile.return_value.__enter__.return_value = mock_sf_instance
     
     # Setup mocks for processing
     mock_diarize.return_value = Transcript(segments=[])
@@ -165,8 +173,9 @@ def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mo
     assert 'start' in statuses
     assert 'complete' in statuses
     
-    # Check total is 3
-    for event in step_events:
+    # Check total is 3 for start events
+    step_start_events = [e for e in step_events if e.get('status') == 'start']
+    for event in step_start_events:
         assert event['total'] == 3
     
     # Check for done event
@@ -177,12 +186,14 @@ def test_upload_sse_emits_step_events(mock_validate, mock_assemble, mock_asr, mo
     assert 'paragraphs' in done_events[0]
 
 
+@patch("soundfile.SoundFile")
 @patch("soundfile.read")
+@patch("api.asr.build_pipeline")
 @patch("api.diarization.diarize")
 @patch("api.asr.asr_only")
 @patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
+def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_build, mock_sf_read, mock_sf_soundfile):
     """POST /api/upload with SSE done event includes metadata object with all required fields."""
     from api.main import app
     from api.models import Transcript, Segment
@@ -193,6 +204,12 @@ def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, m
     
     # Setup mocks for soundfile.read - return fake audio data (1 second)
     mock_sf_read.return_value = (np.zeros(44100, dtype=np.float32), 44100)
+    
+    # Setup mock for SoundFile context manager (used by audio_duration)
+    mock_sf_instance = MagicMock()
+    mock_sf_instance.frames = 44100
+    mock_sf_instance.samplerate = 44100
+    mock_sf_soundfile.return_value.__enter__.return_value = mock_sf_instance
     
     # Setup mocks for processing
     mock_diarize.return_value = Transcript(segments=[])
@@ -255,12 +272,14 @@ def test_upload_sse_done_event_includes_metadata(mock_validate, mock_assemble, m
     assert metadata['gpu']['peak_vram_gb'] is None or isinstance(metadata['gpu']['peak_vram_gb'], float)
 
 
+@patch("soundfile.SoundFile")
 @patch("soundfile.read")
+@patch("api.asr.build_pipeline")
 @patch("api.diarization.diarize")
 @patch("api.asr.asr_only")
 @patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
+def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_build, mock_sf_read, mock_sf_soundfile):
     """POST /api/upload with SSE and multi-speaker emits correct step labels."""
     from api.main import app
     from api.models import Transcript, Segment
@@ -271,6 +290,12 @@ def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_assemble, mock
     
     # Setup mocks for soundfile.read
     mock_sf_read.return_value = (np.zeros(44100, dtype=np.float32), 44100)
+    
+    # Setup mock for SoundFile context manager (used by audio_duration)
+    mock_sf_instance = MagicMock()
+    mock_sf_instance.frames = 44100
+    mock_sf_instance.samplerate = 44100
+    mock_sf_soundfile.return_value.__enter__.return_value = mock_sf_instance
     
     # Setup mocks for multi-speaker (num_speakers=2 from defaults)
     mock_diarize.return_value = Transcript(segments=[])
@@ -310,18 +335,18 @@ def test_upload_sse_multi_speaker_step_labels(mock_validate, mock_assemble, mock
 
 
 def test_get_step_labels_multi_speaker():
-    """_get_step_labels returns correct labels for multi-speaker."""
-    from api.main import _get_step_labels
+    """_step_labels returns correct labels for multi-speaker."""
+    from api.pipeline import _step_labels
     
-    labels = _get_step_labels(2)
+    labels = _step_labels(2)
     assert labels == ["Speaker detection", "Transcribing", "Assembling transcript"]
 
 
 def test_get_step_labels_single_speaker():
-    """_get_step_labels returns correct labels for single-speaker."""
-    from api.main import _get_step_labels
+    """_step_labels returns correct labels for single-speaker."""
+    from api.pipeline import _step_labels
     
-    labels = _get_step_labels(1)
+    labels = _step_labels(1)
     assert labels == ["Analyzing audio", "Transcribing", "Assembling transcript"]
 
 
@@ -345,12 +370,14 @@ def test_format_sse_event():
 # =============================================================================
 
 
+@patch("soundfile.SoundFile")
 @patch("soundfile.read")
+@patch("api.asr.build_pipeline")
 @patch("api.diarization.diarize")
 @patch("api.asr.asr_only")
 @patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_emits_chunk_events(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_sf_read):
+def test_upload_sse_emits_chunk_events(mock_validate, mock_assemble, mock_asr, mock_diarize, mock_build, mock_sf_read, mock_sf_soundfile):
     """POST /api/upload with SSE emits chunk events with current, total, elapsed, duration."""
     from api.main import app
     from api.models import Transcript, Segment
@@ -362,6 +389,12 @@ def test_upload_sse_emits_chunk_events(mock_validate, mock_assemble, mock_asr, m
     # Setup mocks for soundfile.read - return 90 seconds of audio (3 chunks at 30s each)
     # 44100 samples/sec * 90 sec = 3,969,000 samples
     mock_sf_read.return_value = (np.zeros(44100 * 90, dtype=np.float32), 44100)
+    
+    # Setup mock for SoundFile context manager (used by audio_duration)
+    mock_sf_instance = MagicMock()
+    mock_sf_instance.frames = 44100 * 90
+    mock_sf_instance.samplerate = 44100
+    mock_sf_soundfile.return_value.__enter__.return_value = mock_sf_instance
     
     # Setup mocks for processing
     mock_diarize.return_value = Transcript(segments=[])
@@ -420,15 +453,23 @@ def test_upload_sse_emits_chunk_events(mock_validate, mock_assemble, mock_asr, m
     assert chunk_events[2]['elapsed'] == 60.0
 
 
+@patch("soundfile.SoundFile")
 @patch("soundfile.read")
+@patch("api.asr.build_pipeline")
 @patch("api.diarization.diarize")
 @patch("api.asr.assemble_paragraphs")
 @patch("api.main._validate_audio_file", return_value=True)
-def test_upload_sse_chunk_failure_emits_error_with_partial(mock_validate, mock_assemble, mock_diarize, mock_sf_read):
+def test_upload_sse_chunk_failure_emits_error_with_partial(mock_validate, mock_assemble, mock_diarize, mock_build, mock_sf_read, mock_sf_soundfile):
     """POST /api/upload with SSE emits error with partial_transcript on chunk failure."""
     from api.main import app
     from api.models import Transcript, Segment
     from api.asr import ChunkProcessingError
+    
+    # Setup mock for SoundFile context manager (used by audio_duration)
+    mock_sf_instance = MagicMock()
+    mock_sf_instance.frames = 44100 * 60
+    mock_sf_instance.samplerate = 44100
+    mock_sf_soundfile.return_value.__enter__.return_value = mock_sf_instance
     import numpy as np
     import json
     

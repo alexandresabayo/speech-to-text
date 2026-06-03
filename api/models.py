@@ -4,8 +4,12 @@ Encodes the domain language from CONTEXT.md:
 - AudioFile, Transcript, Segment, Speaker, Job, JobConfiguration
 - Job lifecycle: Pending -> Processing -> Completed/Failed
 - Relationships: Job produces Transcript, Transcript contains Segments
+
+ExportRequest is also defined here as a lightweight dataclass used by all
+format exporters; placing it alongside Transcript avoids circular imports.
 """
 
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import NewType
@@ -35,7 +39,7 @@ class JobStage(Enum):
 
 class JobConfiguration(BaseModel):
     """Input contract for creating a Job.
-    
+
     Contains the ASR model selection, language, and speaker count.
     """
     asr_model: str
@@ -45,14 +49,14 @@ class JobConfiguration(BaseModel):
 
 class Segment(BaseModel):
     """Atomic unit of a Transcript.
-    
+
     A contiguous block of speech by one Speaker, with start and end times.
     """
     start: float
     end: float
     text: str
     speaker: str
-    
+
     @field_validator("end")
     @classmethod
     def end_must_be_after_start(cls, v: float, info) -> float:
@@ -68,7 +72,7 @@ class Paragraph(BaseModel):
     start: float
     words: list[str]
     preceded_by_long_silence: bool = False
-    
+
     @staticmethod
     def render_for_display(paragraphs: list["Paragraph"]) -> str:
         """Render paragraphs for display with timestamps."""
@@ -82,7 +86,7 @@ class Paragraph(BaseModel):
 
 class Transcript(BaseModel):
     """Structured output of ASR.
-    
+
     Contains zero or more Segments, each attributed to a Speaker.
     """
     segments: list[Segment]
@@ -97,3 +101,18 @@ class Job(BaseModel):
     transcript: Transcript | None = None
     error: str | None = None
     current_stage: JobStage | None = None  # Progress tracking (004-c)
+
+
+@dataclass
+class ExportRequest:
+    """Uniform input contract for all transcript export operations.
+
+    Using a single type across JsonExporter, SrtExporter, and TextExporter
+    eliminates the inconsistent per-exporter signatures that previously
+    required callers to pre-render paragraphs or pass different argument
+    shapes depending on the output format.
+    """
+    transcript: Transcript
+    display_names: dict[str, str]
+    format: str          # 'json' | 'txt' | 'srt' (case-insensitive)
+    metadata: dict

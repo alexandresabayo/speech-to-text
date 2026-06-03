@@ -5,7 +5,7 @@ import json
 import pytest
 
 from api.json_exporter import JsonExporter
-from api.models import Segment, Transcript
+from api.models import ExportRequest, Segment, Transcript
 
 
 class TestJsonExporter:
@@ -15,7 +15,13 @@ class TestJsonExporter:
         """Empty transcript produces empty JSON array."""
         exporter = JsonExporter()
         transcript = Transcript(segments=[])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         assert result == "[]"
 
@@ -25,7 +31,13 @@ class TestJsonExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.5, text="Hello world", speaker="SPEAKER_00")
         ])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         parsed = json.loads(result)
         assert len(parsed) == 1
@@ -42,7 +54,13 @@ class TestJsonExporter:
             Segment(start=1.0, end=2.0, text="Second", speaker="SPEAKER_01"),
             Segment(start=2.0, end=3.0, text="Third", speaker="SPEAKER_00"),
         ])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         parsed = json.loads(result)
         assert len(parsed) == 3
@@ -56,7 +74,13 @@ class TestJsonExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Hi", speaker="SPEAKER_00"),
         ])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={"SPEAKER_00": "Alice"},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         parsed = json.loads(result)
         assert parsed[0]["speaker"] == "SPEAKER_00"
@@ -68,7 +92,13 @@ class TestJsonExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Test", speaker="SPEAKER_00"),
         ])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         parsed = json.loads(result)
         # Should be a list, not a dict with metadata keys
@@ -82,7 +112,13 @@ class TestJsonExporter:
         transcript = Transcript(segments=[
             Segment(start=0.0, end=1.0, text="Valid JSON test", speaker="SPEAKER_00"),
         ])
-        result = exporter.export(transcript)
+        request = ExportRequest(
+            transcript=transcript,
+            display_names={},
+            format="json",
+            metadata={}
+        )
+        result = exporter.export(request)
         
         # Should not raise
         parsed = json.loads(result)

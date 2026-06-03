@@ -6,10 +6,10 @@ Each Segment becomes an SRT entry with:
 - Text content prefixed with display name (e.g., "Alice: Hello world")
 - Blank lines between entries
 
-Speaker labels use display names, not raw IDs.
+Speaker labels use display names from the ExportRequest, not raw IDs.
 """
 
-from api.models import Segment
+from api.models import ExportRequest, Segment
 
 
 def _format_timestamp(seconds: float) -> str:
@@ -17,9 +17,8 @@ def _format_timestamp(seconds: float) -> str:
     hours = int(seconds // 3600)
     minutes = int((seconds % 3600) // 60)
     secs = seconds % 60
-    # Round to nearest millisecond to avoid floating point issues
     milliseconds = round((secs % 1) * 1000)
-    # Handle overflow (e.g., 999.999ms rounds to 1000ms = 1s)
+    # Handle overflow (e.g. 999.999 ms rounds to 1000 ms = 1 s)
     if milliseconds >= 1000:
         milliseconds = 0
         secs = int(secs) + 1
@@ -34,36 +33,28 @@ def _format_timestamp(seconds: float) -> str:
 
 class SrtExporter:
     """Produces SRT format with speaker prefixes."""
-    
-    def export(self, segments: list[Segment], display_names: dict[str, str]) -> str:
-        """Export segments to SRT format.
-        
+
+    def export(self, request: ExportRequest) -> str:
+        """Export transcript to SRT format.
+
         Args:
-            segments: List of Segment objects to export
-            display_names: Mapping from raw speaker IDs to display names
-            
+            request: ExportRequest containing Transcript and display_names
+
         Returns:
-            SRT formatted string
+            SRT formatted string, empty string if no segments
         """
+        segments = request.transcript.segments
         if not segments:
             return ""
-        
+
         lines = []
         for i, seg in enumerate(segments, start=1):
-            # Entry number
             lines.append(str(i))
-            
-            # Timestamp line
-            start_ts = _format_timestamp(seg.start)
-            end_ts = _format_timestamp(seg.end)
-            lines.append(f"{start_ts} --> {end_ts}")
-            
-            # Text with speaker prefix
-            speaker_label = display_names.get(seg.speaker, seg.speaker)
+            lines.append(
+                f"{_format_timestamp(seg.start)} --> {_format_timestamp(seg.end)}"
+            )
+            speaker_label = request.display_names.get(seg.speaker, seg.speaker)
             lines.append(f"{speaker_label}: {seg.text}")
-            
-            # Blank line between entries
             lines.append("")
-        
-        # Join and strip trailing newline
+
         return "\n".join(lines).rstrip()
