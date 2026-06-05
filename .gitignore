@@ -5,6 +5,10 @@
 
 # Vibe
 .vibe/
+.scratch/
+docs/
+AGENTS.md
+CONTEXT.md
 
 # Data (audio files, model caches)
 data/
