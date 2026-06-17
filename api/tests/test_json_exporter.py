@@ -18,7 +18,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)
@@ -34,7 +33,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)
@@ -57,7 +55,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)
@@ -77,7 +74,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice"},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)
@@ -95,7 +91,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)
@@ -115,7 +110,6 @@ class TestJsonExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="json",
             metadata={}
         )
         result = exporter.export(request)

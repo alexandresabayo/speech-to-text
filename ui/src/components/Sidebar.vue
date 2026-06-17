@@ -1,20 +1,11 @@
 <script setup>
-import { ref, inject, onMounted, watch } from 'vue'
+import { ref, inject, watch } from 'vue'
 import SpeakerLabel from './SpeakerLabel.vue'
 
 const props = defineProps({
-  metadata: {
-    type: Object,
-    default: null
-  },
-  transcript: {
-    type: Object,
-    default: null
-  },
-  modelValue: {
-    type: Boolean,
-    default: true
-  }
+  metadata: { type: Object, default: null },
+  transcript: { type: Object, default: null },
+  modelValue: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -30,8 +21,7 @@ watch(() => props.modelValue, (newVal) => {
   isCollapsed.value = newVal
 })
 
-const speakerDisplayMapping = inject('speakerDisplayMapping', null)
-const colorAssignment = inject('colorAssignment', null)
+const speakerRegistry = inject('speakerRegistry', null)
 
 function formatDuration(seconds) {
   if (seconds === null || seconds === undefined) return 'N/A'
@@ -55,37 +45,16 @@ function formatModelName(model) {
 }
 
 function getSpeakerIdsInOrder() {
-  if (speakerDisplayMapping?.value && props.transcript?.segments) {
-    const seen = {}
-    const order = []
-    for (const seg of props.transcript.segments) {
-      const speakerId = seg.speaker
-      if (!seen[speakerId]) {
-        seen[speakerId] = true
-        order.push(speakerId)
-      }
+  if (!speakerRegistry?.value || !props.transcript?.segments) return []
+  const seen = {}
+  const order = []
+  for (const seg of props.transcript.segments) {
+    if (!seen[seg.speaker]) {
+      seen[seg.speaker] = true
+      order.push(seg.speaker)
     }
-    return order
   }
-  return []
-}
-
-function getSpeakerColor(speakerId) {
-  if (colorAssignment?.value) {
-    return colorAssignment.value.getColor(speakerId)
-  }
-  return '#E3746C'
-}
-
-function getDisplayName(speakerId) {
-  if (speakerDisplayMapping?.value) {
-    return speakerDisplayMapping.value.getDisplayName(speakerId)
-  }
-  return speakerId
-}
-
-function isFirstOccurrence(speakerId) {
-  return true
+  return order
 }
 </script>
 
@@ -97,7 +66,6 @@ function isFirstOccurrence(speakerId) {
     @click="isCollapsed && toggleCollapse"
   >
     <div class="sidebar-inner">
-      <!-- Main Content - visible only when expanded -->
       <div v-show="!isCollapsed" style="flex: 1; overflow: auto;">
         <!-- Metadata Section -->
         <div v-if="metadata" data-testid="metadata-section" style="padding: var(--s3); border-bottom: 1px solid var(--border);">
@@ -142,23 +110,18 @@ function isFirstOccurrence(speakerId) {
           <div v-if="getSpeakerIdsInOrder().length === 0" style="color: var(--text-muted); font-style: italic;">
             No speakers found
           </div>
-          <div v-else>
+          <div v-else style="display: flex; flex-direction: column; gap: 0;">
             <div
               v-for="speakerId in getSpeakerIdsInOrder()"
               :key="speakerId"
               data-testid="legend-item"
-              style="margin-bottom: var(--s2);"
             >
-              <SpeakerLabel
-                :speakerId="speakerId"
-                :isFirstOccurrence="isFirstOccurrence(speakerId)"
-              />
+              <SpeakerLabel :speakerId="speakerId" :isFirstOccurrence="true" />
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Collapse Toggle -->
       <button
         data-testid="collapse-toggle"
         @click.stop="toggleCollapse"
@@ -208,13 +171,8 @@ function isFirstOccurrence(speakerId) {
   transition: color var(--t-fast);
 }
 
-.collapse-toggle:hover {
-  color: var(--text);
-}
-
-.collapse-toggle:focus {
-  outline: none;
-}
+.collapse-toggle:hover { color: var(--text); }
+.collapse-toggle:focus { outline: none; }
 
 .collapse-chevron {
   transition: transform var(--t-fast);

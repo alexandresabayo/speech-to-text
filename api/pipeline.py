@@ -1,15 +1,11 @@
 """pipeline - TranscriptionPipeline and ProgressReporter.
 
-Extracts the orchestration logic that previously lived inside the private
-_process_job_with_sse helper in main.py. Separating it here means:
+Separating orchestration logic from main.py means:
 
   - The pipeline can be exercised in tests with a RecordingProgressReporter
     (no GPU, no HTTP server, no queue required).
-  - main.py's upload() handler only knows about HTTP concerns; it creates a
-    QueueProgressReporter and calls pipeline.run() — nothing else.
-  - The untyped SSE dict protocol is replaced by a typed Protocol, so a
-    field rename is caught by the type checker rather than silently breaking
-    the frontend.
+  - main.py's upload() handler only knows about HTTP concerns.
+  - The untyped SSE dict protocol is replaced by a typed Protocol.
 
 Usage in tests::
 
@@ -20,8 +16,8 @@ Usage in tests::
     assert recorder.step_labels == ["Speaker detection", "Transcribing", "Assembling transcript"]
 """
 
-import gc
 import time
+import gc
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -45,54 +41,19 @@ class PipelineJob:
 # ── Progress reporter Protocol ────────────────────────────────────────────────
 
 class ProgressReporter(Protocol):
-    """Typed sink for pipeline progress events.
+    """Typed sink for pipeline progress events."""
 
-    Implement this interface to connect TranscriptionPipeline to any output
-    channel: SSE queue (production), recording list (tests), stdout (CLI).
-    """
-
-    def step_start(self, step: int, total: int, label: str) -> None:
-        """Called when a numbered processing step begins."""
-        ...
-
-    def step_complete(self, step: int) -> None:
-        """Called when a numbered processing step finishes successfully."""
-        ...
-
-    def chunk(self, current: int, total: int, elapsed: float, duration: float) -> None:
-        """Called after each audio chunk is transcribed.
-
-        Args:
-            current: 0-based chunk index just completed
-            total: Total number of chunks
-            elapsed: Audio position at start of this chunk (seconds)
-            duration: Total audio duration (seconds)
-        """
-        ...
-
-    def done(
-        self,
-        transcript: Transcript,
-        paragraphs: list[Paragraph],
-        metadata: dict,
-    ) -> None:
-        """Called on successful completion with final results."""
-        ...
-
-    def error(self, message: str, partial: Transcript | None) -> None:
-        """Called on any unrecoverable failure.
-
-        Args:
-            message: Human-readable error description
-            partial: Partially assembled transcript if available, else None
-        """
-        ...
+    def step_start(self, step: int, total: int, label: str) -> None: ...
+    def step_complete(self, step: int) -> None: ...
+    def chunk(self, current: int, total: int, elapsed: float, duration: float) -> None: ...
+    def done(self, transcript: Transcript, paragraphs: list[Paragraph], metadata: dict) -> None: ...
+    def error(self, message: str, partial: Transcript | None) -> None: ...
 
 
 # ── Recording reporter (for tests) ───────────────────────────────────────────
 
 class RecordingProgressReporter:
-    """Captures all pipeline events into lists for assertion in tests.
+    """Captures all pipeline events for assertion in tests.
 
     No GPU, no queue, no HTTP server required::
 
@@ -163,20 +124,18 @@ class TranscriptionPipeline:
           2. ASR with per-chunk progress callbacks
           3. Paragraph assembly
 
-        Args:
-            job: Input job specifying audio, config, and display metadata
-            reporter: Receives all progress and result events
+        Metadata is assembled by MetadataCollector — no inline GPU probing here.
         """
         from api.audio_io import audio_duration as get_duration
         from api.asr import ChunkProcessingError, asr_only
         from api.diarization import diarize
+        from api.metadata_collector import MetadataCollector
         from api.paragraph_assembler import assemble_paragraphs
 
         labels = _step_labels(job.config.num_speakers)
         processing_start: float | None = None
 
         try:
-            # Read duration cheaply — no sample loading
             duration_s = get_duration(job.audio_path)
 
             # ── Step 1: Diarization ──────────────────────────────────────
@@ -224,28 +183,14 @@ class TranscriptionPipeline:
             paragraphs = assemble_paragraphs(transcript.segments)
             reporter.step_complete(3)
 
-            # ── Metadata ─────────────────────────────────────────────────
+            # ── Metadata — delegated to MetadataCollector ─────────────────
             processing_time = time.time() - processing_start if processing_start else 0.0
-
-            gpu_device_name: str | None = None
-            gpu_peak_vram: float | None = None
-            if torch.cuda.is_available():
-                try:
-                    gpu_device_name = torch.cuda.get_device_name(0)
-                    gpu_peak_vram = round(torch.cuda.max_memory_allocated() / 1e9, 2)
-                except Exception:
-                    pass
-
-            metadata = {
-                "filename": job.original_filename,
-                "model": job.config.asr_model,
-                "duration": round(duration_s, 2),
-                "processing_time": round(processing_time, 2),
-                "gpu": {
-                    "device_name": gpu_device_name,
-                    "peak_vram_gb": gpu_peak_vram,
-                },
-            }
+            metadata = MetadataCollector().collect(
+                original_filename=job.original_filename,
+                asr_model=job.config.asr_model,
+                duration_s=duration_s,
+                processing_time=processing_time,
+            )
 
             reporter.done(transcript, paragraphs, metadata)
 

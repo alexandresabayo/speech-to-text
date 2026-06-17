@@ -14,7 +14,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -29,7 +28,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -50,7 +48,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -68,7 +65,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -86,7 +82,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -102,7 +97,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -119,7 +113,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)
@@ -140,7 +133,6 @@ class TestSrtExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
-            format="srt",
             metadata={}
         )
         result = exporter.export(request)

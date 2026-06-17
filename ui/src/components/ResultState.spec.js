@@ -3,41 +3,37 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import ResultState from './ResultState.vue'
 
-class MockSpeakerDisplayMapping {
+/**
+ * Minimal SpeakerRegistry stand-in, provided under the 'speakerRegistry'
+ * key that ResultState.vue (and its child SpeakerLabel, stubbed below)
+ * actually inject. Previously this file built two separate mock classes
+ * (MockSpeakerDisplayMapping / MockColorAssignment) and provided them under
+ * the retired 'speakerDisplayMapping' / 'colorAssignment' keys — those
+ * classes were merged into SpeakerRegistry, and nothing in this tree
+ * injects the old keys anymore. None of the tests below actually exercised
+ * those mocks (SpeakerLabel is stubbed to render speakerId directly), so
+ * the mismatch was harmless, but it was misleading scaffolding that didn't
+ * match the real injection contract.
+ */
+class MockSpeakerRegistry {
   constructor() {
-    this.mappings = {}
+    this.names = {}
+    this.colors = {}
   }
 
   getDisplayName(speakerId) {
-    return this.mappings[speakerId] || speakerId
-  }
-
-  renameSpeaker(speakerId, newName) {
-    if (newName && newName.trim()) {
-      this.mappings[speakerId] = newName
-    } else {
-      delete this.mappings[speakerId]
-    }
-  }
-}
-
-class MockColorAssignment {
-  constructor() {
-    this.colors = new Map()
+    return this.names[speakerId] ?? speakerId
   }
 
   getColor(speakerId) {
-    if (!this.colors.has(speakerId)) {
-      this.colors.set(speakerId, '#E3746C')
-    }
-    return this.colors.get(speakerId)
+    return this.colors[speakerId] ?? '#E3746C'
   }
 
-  buildIndexFromSegments(segments) {
-    for (const seg of segments) {
-      if (!this.colors.has(seg.speaker)) {
-        this.colors.set(seg.speaker, '#E3746C')
-      }
+  rename(speakerId, newName) {
+    if (newName && newName.trim()) {
+      this.names[speakerId] = newName
+    } else {
+      delete this.names[speakerId]
     }
   }
 }
@@ -50,10 +46,7 @@ const mockTranscript = {
   ]
 }
 
-const mockColorAssignment = new MockColorAssignment()
-mockColorAssignment.buildIndexFromSegments(mockTranscript.segments)
-
-const mockSpeakerDisplayMapping = ref(new MockSpeakerDisplayMapping())
+const mockSpeakerRegistry = ref(new MockSpeakerRegistry())
 
 describe('ResultState', () => {
   const createWrapper = (props = {}, provide = {}) => {
@@ -61,8 +54,7 @@ describe('ResultState', () => {
       props,
       global: {
         provide: {
-          speakerDisplayMapping: mockSpeakerDisplayMapping,
-          colorAssignment: ref(mockColorAssignment),
+          speakerRegistry: mockSpeakerRegistry,
           ...provide
         },
         stubs: {
@@ -82,7 +74,7 @@ describe('ResultState', () => {
 
   it('displays transcript segments when provided', () => {
     const wrapper = createWrapper({ transcript: mockTranscript })
-    
+
     expect(wrapper.find('[data-testid="result-state"]').exists()).toBe(true)
     const paragraphs = wrapper.findAll('[data-testid="paragraph"]')
     expect(paragraphs).toHaveLength(mockTranscript.segments.length)

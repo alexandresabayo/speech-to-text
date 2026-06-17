@@ -1,8 +1,9 @@
 """TranscriptExporter - Orchestrator for all export formats.
 
-Delegates to format-specific exporters based on ExportRequest.format.
-All sub-exporters now share the same ExportRequest interface, so this
-module no longer needs to know which pre-processing each format requires.
+Delegates to format-specific exporters based on the ``format`` argument.
+``format`` is no longer part of ExportRequest — it is passed directly here
+so the dispatch decision is visible at the call site and sub-exporters are
+not handed a field they never read.
 """
 
 from api.json_exporter import JsonExporter
@@ -19,20 +20,22 @@ class TranscriptExporter:
         self._srt_exporter = SrtExporter()
         self._text_exporter = TextExporter()
 
-    def export(self, request: ExportRequest) -> str:
-        """Export transcript to the format specified in the request.
+    def export(self, request: ExportRequest, format: str) -> str:
+        """Export transcript to the specified format.
 
         Args:
-            request: ExportRequest with transcript, display_names,
-                     format ('json' | 'txt' | 'srt'), and metadata
+            request: ExportRequest with transcript, display_names, and metadata.
+                     The ``format`` field was removed from ExportRequest; pass
+                     it as this positional argument instead.
+            format: One of ``'json'``, ``'txt'``, or ``'srt'`` (case-insensitive).
 
         Returns:
-            Exported string in the requested format
+            Exported string in the requested format.
 
         Raises:
-            ValueError: If request.format is not recognised
+            ValueError: If ``format`` is not recognised.
         """
-        fmt = request.format.lower()
+        fmt = format.lower()
 
         if fmt == "json":
             return self._json_exporter.export(request)
@@ -42,6 +45,6 @@ class TranscriptExporter:
             return self._text_exporter.export(request)
 
         raise ValueError(
-            f"Unknown export format: {request.format!r}. "
+            f"Unknown export format: {format!r}. "
             "Expected one of: 'json', 'srt', 'txt'."
         )

@@ -5,8 +5,12 @@ Encodes the domain language from CONTEXT.md:
 - Job lifecycle: Pending -> Processing -> Completed/Failed
 - Relationships: Job produces Transcript, Transcript contains Segments
 
-ExportRequest is also defined here as a lightweight dataclass used by all
-format exporters; placing it alongside Transcript avoids circular imports.
+ExportRequest is defined here as a lightweight dataclass used by all format
+exporters.  The ``format`` field was removed: it was only ever read by
+TranscriptExporter for dispatch, never by any sub-exporter.  It is now a
+positional argument on TranscriptExporter.export(), which makes the dispatch
+path visible in the calling code and prevents sub-exporters from receiving a
+field they explicitly ignore.
 """
 
 from dataclasses import dataclass
@@ -17,12 +21,10 @@ from typing import NewType
 from pydantic import BaseModel, Field, field_validator
 
 
-# Semantic type for job identifiers
 JobId = NewType("JobId", str)
 
 
 class JobStatus(Enum):
-    """Type-safe job lifecycle states."""
     PENDING = "pending"
     PROCESSING = "processing"
     COMPLETED = "completed"
@@ -30,7 +32,6 @@ class JobStatus(Enum):
 
 
 class JobStage(Enum):
-    """Type-safe job processing stages for progress tracking (004-c)."""
     UPLOADING = "uploading"
     DIARIZING = "diarizing"
     TRANSCRIBING = "transcribing"
@@ -38,20 +39,14 @@ class JobStage(Enum):
 
 
 class JobConfiguration(BaseModel):
-    """Input contract for creating a Job.
-
-    Contains the ASR model selection, language, and speaker count.
-    """
+    """Input contract for creating a Job."""
     asr_model: str
     language: str
     num_speakers: int = Field(default=2, ge=1)
 
 
 class Segment(BaseModel):
-    """Atomic unit of a Transcript.
-
-    A contiguous block of speech by one Speaker, with start and end times.
-    """
+    """Atomic unit of a Transcript."""
     start: float
     end: float
     text: str
@@ -75,7 +70,6 @@ class Paragraph(BaseModel):
 
     @staticmethod
     def render_for_display(paragraphs: list["Paragraph"]) -> str:
-        """Render paragraphs for display with timestamps."""
         output_lines = []
         for i, p in enumerate(paragraphs):
             if p.preceded_by_long_silence and i > 0:
@@ -85,10 +79,7 @@ class Paragraph(BaseModel):
 
 
 class Transcript(BaseModel):
-    """Structured output of ASR.
-
-    Contains zero or more Segments, each attributed to a Speaker.
-    """
+    """Structured output of ASR."""
     segments: list[Segment]
 
 
@@ -100,19 +91,24 @@ class Job(BaseModel):
     status: JobStatus
     transcript: Transcript | None = None
     error: str | None = None
-    current_stage: JobStage | None = None  # Progress tracking (004-c)
+    current_stage: JobStage | None = None
 
 
 @dataclass
 class ExportRequest:
     """Uniform input contract for all transcript export operations.
 
-    Using a single type across JsonExporter, SrtExporter, and TextExporter
-    eliminates the inconsistent per-exporter signatures that previously
-    required callers to pre-render paragraphs or pass different argument
-    shapes depending on the output format.
+    Each sub-exporter reads a subset of these fields:
+
+        Sub-exporter      transcript  display_names  metadata
+        JsonExporter         ✓         —  (ignored)   —  (ignored)
+        SrtExporter          ✓         ✓              —  (ignored)
+        TextExporter         ✓         ✓              ✓
+
+    The ``format`` field was removed.  It was only ever used by
+    TranscriptExporter for dispatch and was never read by any sub-exporter.
+    Pass the desired format directly to TranscriptExporter.export().
     """
     transcript: Transcript
     display_names: dict[str, str]
-    format: str          # 'json' | 'txt' | 'srt' (case-insensitive)
     metadata: dict

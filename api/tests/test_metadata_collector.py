@@ -1,6 +1,7 @@
 """Tests for MetadataCollector module."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from api.metadata_collector import MetadataCollector
 
@@ -11,11 +12,15 @@ class TestMetadataCollector:
     def test_collects_all_fields(self):
         """All metadata fields are populated from input parameters."""
         collector = MetadataCollector()
-        audio_path = "/path/to/audio.wav"
-        config = {"asr_model": "openai/whisper-large-v3", "language": "en", "num_speakers": 2}
-        processing_stats = {"duration": 120.5, "processing_time": 30.25, "gpu": {"device_name": "RTX 4090", "peak_vram_gb": 8.5}}
         
-        result = collector.collect(audio_path, config, processing_stats)
+        # Mock GPU probing to avoid CUDA dependency
+        with patch.object(collector, '_probe_gpu', return_value=("RTX 4090", 8.5)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="openai/whisper-large-v3",
+                duration_s=120.5,
+                processing_time=30.25,
+            )
         
         assert result["filename"] == "audio.wav"
         assert result["model"] == "openai/whisper-large-v3"
@@ -25,70 +30,102 @@ class TestMetadataCollector:
         assert result["gpu"]["peak_vram_gb"] == 8.5
 
     def test_extracts_filename_from_path(self):
-        """Filename is extracted from audio path."""
+        """Filename is extracted from original_filename parameter."""
         collector = MetadataCollector()
-        result = collector.collect("/some/path/to/meeting.wav", {}, {})
+        
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="meeting.wav",
+                asr_model="test-model",
+                duration_s=0.0,
+                processing_time=0.0,
+            )
         
         assert result["filename"] == "meeting.wav"
 
-    def test_handles_path_object(self):
-        """Accepts Path object for audio_path."""
-        collector = MetadataCollector()
-        result = collector.collect(Path("/path/to/audio.wav"), {}, {})
-        
-        assert result["filename"] == "audio.wav"
-
     def test_handles_missing_duration(self):
-        """Duration defaults to 0 if not provided."""
+        """Duration is used as-is from parameter."""
         collector = MetadataCollector()
-        result = collector.collect("audio.wav", {}, {})
         
-        assert result["duration"] == 0
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="test",
+                duration_s=0.0,
+                processing_time=0.0,
+            )
+        
+        assert result["duration"] == 0.0
 
     def test_handles_missing_processing_time(self):
-        """Processing time defaults to 0 if not provided."""
+        """Processing time is used as-is from parameter."""
         collector = MetadataCollector()
-        result = collector.collect("audio.wav", {}, {})
         
-        assert result["processing_time"] == 0
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="test",
+                duration_s=0.0,
+                processing_time=0.0,
+            )
+        
+        assert result["processing_time"] == 0.0
 
     def test_handles_null_gpu_info(self):
-        """GPU fields are None when not provided."""
+        """GPU fields are None when CUDA is not available."""
         collector = MetadataCollector()
-        result = collector.collect("audio.wav", {}, {})
+        
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="test",
+                duration_s=0.0,
+                processing_time=0.0,
+            )
         
         assert result["gpu"]["device_name"] is None
         assert result["gpu"]["peak_vram_gb"] is None
 
-    def test_handles_partial_gpu_info(self):
-        """Partial GPU info is handled gracefully."""
+    def test_handles_partial_gpu_info_from_probe(self):
+        """GPU probe can return partial information."""
         collector = MetadataCollector()
-        processing_stats = {"gpu": {"device_name": "CPU", "peak_vram_gb": None}}
-        result = collector.collect("audio.wav", {}, processing_stats)
+        
+        with patch.object(collector, '_probe_gpu', return_value=("CPU", None)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="test",
+                duration_s=10.0,
+                processing_time=5.0,
+            )
         
         assert result["gpu"]["device_name"] == "CPU"
         assert result["gpu"]["peak_vram_gb"] is None
 
-    def test_preserves_model_from_config(self):
-        """Model is taken from config's asr_model field."""
+    def test_preserves_model_from_asr_model(self):
+        """Model is taken from asr_model parameter."""
         collector = MetadataCollector()
-        config = {"asr_model": "my-custom-model"}
-        result = collector.collect("audio.wav", config, {})
+        
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="audio.wav",
+                asr_model="my-custom-model",
+                duration_s=0.0,
+                processing_time=0.0,
+            )
         
         assert result["model"] == "my-custom-model"
 
     def test_full_metadata_structure(self):
-        """Returns complete metadata structure."""
+        """Returns complete metadata structure with all required keys."""
         collector = MetadataCollector()
-        audio_path = "test.wav"
-        config = {"asr_model": "model-v1", "language": "en", "num_speakers": 2}
-        processing_stats = {
-            "duration": 60.0,
-            "processing_time": 15.0,
-            "gpu": {"device_name": "GPU Name", "peak_vram_gb": 5.0}
-        }
         
-        result = collector.collect(audio_path, config, processing_stats)
+        with patch.object(collector, '_probe_gpu', return_value=("GPU Name", 5.0)):
+            result = collector.collect(
+                original_filename="test.wav",
+                asr_model="model-v1",
+                duration_s=60.0,
+                processing_time=15.0,
+            )
         
         # Check all expected keys
         assert "filename" in result
@@ -98,3 +135,22 @@ class TestMetadataCollector:
         assert "gpu" in result
         assert "device_name" in result["gpu"]
         assert "peak_vram_gb" in result["gpu"]
+        
+        # Verify rounding
+        assert result["duration"] == 60.0
+        assert result["processing_time"] == 15.0
+
+    def test_duration_and_processing_time_are_rounded(self):
+        """Duration and processing_time are rounded to 2 decimal places."""
+        collector = MetadataCollector()
+        
+        with patch.object(collector, '_probe_gpu', return_value=(None, None)):
+            result = collector.collect(
+                original_filename="test.wav",
+                asr_model="test",
+                duration_s=123.4567,
+                processing_time=78.9012,
+            )
+        
+        assert result["duration"] == 123.46
+        assert result["processing_time"] == 78.90

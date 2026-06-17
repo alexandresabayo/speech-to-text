@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import ErrorState from './ErrorState.vue'
 
 describe('ErrorState', () => {
@@ -21,22 +22,18 @@ describe('ErrorState', () => {
     expect(errorMsg.classes()).toContain('error-message')
   })
 
-  it('has container with max-width 480px and centered margin', () => {
+  // Replaces two tests ('has container with max-width 480px and centered
+  // margin' and 'has text-align center on container') that both reduced to
+  // the same class check. jsdom doesn't apply the stylesheet, so neither
+  // test was actually able to verify max-width or centering — only the
+  // presence of the 'text-center' class, which this single test still
+  // covers honestly.
+  it('applies the error-state and text-center classes to the container', () => {
     const wrapper = mount(ErrorState, {
       props: { error: 'Test error' }
     })
-    const container = wrapper.find('[data-testid="error-state"]')
-    expect(container.exists()).toBe(true)
     expect(wrapper.classes()).toContain('error-state')
     expect(wrapper.classes()).toContain('text-center')
-  })
-
-  it('has text-align center on container', () => {
-    const wrapper = mount(ErrorState, {
-      props: { error: 'Test error' }
-    })
-    const container = wrapper.find('[data-testid="error-state"]')
-    expect(container.classes()).toContain('text-center')
   })
 
   it('displays partial transcript sub-message when partialTranscript is provided', () => {
@@ -83,28 +80,39 @@ describe('ErrorState', () => {
     expect(wrapper.emitted('retry')).toBeTruthy()
   })
 
-  it('accepts error prop', () => {
-    const error = 'Test error message'
-    const wrapper = mount(ErrorState, {
-      props: { error }
-    })
-    expect(wrapper.props('error')).toBe(error)
-  })
+  // 'accepts error prop' / 'accepts partialTranscript prop' were removed —
+  // both only asserted that Vue passes a prop value through to
+  // wrapper.props(), which is Vue's own behavior, not ErrorState's.
 
-  it('accepts partialTranscript prop', () => {
-    const partialTranscript = { segments: [] }
-    const wrapper = mount(ErrorState, {
-      props: { error: 'Test error', partialTranscript }
-    })
-    expect(wrapper.props('partialTranscript')).toEqual(partialTranscript)
-  })
+  // This used to be 'displays ResultState when partialTranscript is
+  // available': it mounted the real (unstubbed) ResultState -> real
+  // SpeakerLabel with no speakerRegistry provided anywhere in this spec
+  // file. It happened not to throw only because SpeakerLabel falls back to
+  // the raw speakerId via optional chaining — an accidental integration
+  // test riding on a fallback path rather than a deliberate one. This
+  // version provides a real registry so the test actually proves the full
+  // chain (ErrorState -> ResultState -> SpeakerLabel -> speakerRegistry)
+  // works end to end.
+  it('renders the real ResultState with the partial transcript, using the injected speakerRegistry', () => {
+    const partialTranscript = {
+      segments: [{ start: 0, end: 1, speaker: 'SPEAKER_001', text: 'Hello' }]
+    }
+    const registry = {
+      getDisplayName: (speakerId) => (speakerId === 'SPEAKER_001' ? 'Alice' : speakerId),
+      getColor: () => '#E3746C',
+      rename: () => {}
+    }
 
-  it('displays ResultState when partialTranscript is available', () => {
-    const partialTranscript = { segments: [{ speaker: 'SPEAKER_001', text: 'Hello' }] }
     const wrapper = mount(ErrorState, {
-      props: { error: 'Test error', partialTranscript }
+      props: { error: 'Test error', partialTranscript },
+      global: {
+        provide: { speakerRegistry: ref(registry) }
+      }
     })
-    // ResultState should be rendered with partial transcript
-    expect(wrapper.find('[data-testid="partial-transcript"]').exists()).toBe(true)
+
+    const partial = wrapper.find('[data-testid="partial-transcript"]')
+    expect(partial.exists()).toBe(true)
+    expect(partial.text()).toContain('Alice')
+    expect(partial.text()).toContain('Hello')
   })
 })

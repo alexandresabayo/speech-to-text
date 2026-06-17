@@ -8,6 +8,7 @@
 
 # Binary files
 *.wav binary
+*.svg binary
 
 # Lock file
 package-lock.json merge=theirs

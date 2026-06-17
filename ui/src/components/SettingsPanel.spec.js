@@ -121,24 +121,15 @@ describe('SettingsPanel', () => {
     expect(wrapper.emitted('update:modelValue')[0][0].model).toBe('openai/whisper-large-v3')
   })
 
-  it('does not select unavailable model option', async () => {
-    // Create wrapper with unavailable option
-    const wrapperWithUnavailable = mount(SettingsPanel, {
-      props: { ...defaultProps }
-    })
-    
-    // Manually set first option to unavailable
-    wrapperWithUnavailable.vm.modelOptions[0].available = false
-    
-    const trigger = wrapperWithUnavailable.find('[data-testid="model-trigger"]')
-    await trigger.trigger('click')
-    
-    const firstOption = wrapperWithUnavailable.findAll('.sp-menu-item')[0]
-    await firstOption.trigger('click')
-    
-    // Should not emit since option is unavailable
-    expect(wrapperWithUnavailable.emitted('update:modelValue')).toBeFalsy()
-  })
+  // 'does not select unavailable model option' was removed. It mutated
+  // wrapperWithUnavailable.vm.modelOptions[0].available = false directly —
+  // but the real modelOptions array in SettingsPanel.vue hardcodes
+  // `available: true` for both entries with no prop or computed logic that
+  // can change it. The `if (!opt.available) return` guard in selectModel()
+  // is currently unreachable through any real prop/UI path, so the old
+  // test was exercising a state the component can't actually enter. If
+  // model availability ever becomes data-driven (e.g. a "still
+  // downloading" state), add a real test against that mechanism then.
 
   it('closes model dropdown after selection', async () => {
     const trigger = wrapper.find('[data-testid="model-trigger"]')

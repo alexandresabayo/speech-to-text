@@ -31,18 +31,18 @@ async function checkConnectivity() {
 
 // ── Export setup ───────────────────────────────────────────────────────────
 
-const speakerDisplayMapping = inject('speakerDisplayMapping', null)
+// Single registry replaces the old speakerDisplayMapping inject
+const speakerRegistry = inject('speakerRegistry', null)
 
-// Wrap props in computed refs so useExporter stays reactive
 const transcriptRef = computed(() => props.transcript)
 const metadataRef   = computed(() => props.metadata)
 const paragraphsRef = computed(() => props.paragraphs)
 
 const { exportContent, filename: getFilename } = useExporter({
-  transcript:            transcriptRef,
-  speakerDisplayMapping,
-  metadata:              metadataRef,
-  paragraphs:            paragraphsRef,
+  transcript:     transcriptRef,
+  speakerRegistry,            // was: speakerDisplayMapping
+  metadata:       metadataRef,
+  paragraphs:     paragraphsRef,
 })
 
 // ── Format dropdown ────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ const formatOptions = [
   { id: 'SRT',  label: 'SRT'  },
 ]
 
-function toggleFormat()  { formatOpen.value = !formatOpen.value }
+function toggleFormat()    { formatOpen.value = !formatOpen.value }
 function selectFormat(opt) { selectedFormat.value = opt.id; formatOpen.value = false }
 
 function onOutsideClick(e) {
@@ -83,7 +83,6 @@ async function handleCopy() {
   try {
     await navigator.clipboard.writeText(content)
   } catch {
-    // Fallback for browsers without Clipboard API
     const ta = Object.assign(document.createElement('textarea'), {
       value: content,
       style: 'position:fixed;opacity:0',
@@ -198,7 +197,6 @@ const hasResult = computed(() => props.transcript !== null || props.partialTrans
 
 .export-separator { color: var(--text-dim); font-size: 12px; }
 
-/* Format dropdown */
 .fmt-control { position: relative; }
 
 .fmt-trigger {
@@ -237,7 +235,6 @@ const hasResult = computed(() => props.transcript !== null || props.partialTrans
 .dropdown-enter-from,
 .dropdown-leave-to     { opacity: 0; transform: translateY(-4px); }
 
-/* Topbar base */
 .topbar {
   height: 44px; background-color: var(--bg);
   display: flex; align-items: center; justify-content: space-between;
@@ -257,7 +254,7 @@ const hasResult = computed(() => props.transcript !== null || props.partialTrans
 .copy-button.copy-success { border-color: var(--accent); color: var(--text); }
 
 .download-button {
-  background: var(--accent); color: var(--accent-fg); border: none;
+  background: var(--accent); color: var(--text-dim); border: none;
   padding: var(--s1) var(--s2); font-size: 12px; cursor: pointer;
   border-radius: var(--radius-md); height: 23px;
 }

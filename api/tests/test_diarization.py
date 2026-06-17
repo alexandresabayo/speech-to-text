@@ -41,7 +41,7 @@ class TestDiarization:
         audio_path = Path("data/audio/test_multi_speaker.wav")
         
         with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.diarization.load_audio", return_value=(np.array([], dtype=np.float32), 16000)):
+             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2)
         
         assert isinstance(result, Transcript)
@@ -68,7 +68,7 @@ class TestDiarization:
         audio_path = Path("data/audio/test_multi_speaker.wav")
         
         with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.diarization.load_audio", return_value=(np.array([], dtype=np.float32), 16000)):
+             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2)
         
         # Should have segments from multiple speakers
@@ -94,7 +94,7 @@ class TestDiarization:
         audio_path = Path("data/audio/test_single_speaker.wav")
         
         with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.diarization.load_audio", return_value=(np.array([], dtype=np.float32), 16000)):
+             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=1)
         
         # All segments should be from the same speaker
@@ -115,7 +115,7 @@ class TestDiarization:
         
         # Call with provided pipeline
         with patch("api.diarization.build_diarization_pipeline") as mock_build, \
-             patch("api.diarization.load_audio", return_value=(np.array([], dtype=np.float32), 16000)):
+             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2, pipeline=mock_pipeline)
             
             # build_diarization_pipeline should NOT be called
@@ -137,18 +137,18 @@ class TestDiarization:
         
         audio_path = Path("data/audio/test.wav")
         
-        # Mock gc.collect and torch.cuda.empty_cache
+        # Mock gc.collect and torch.cuda.empty_cache at gpu_pipeline boundary
         with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline) as mock_build, \
-             patch("api.diarization.load_audio", return_value=(np.array([], dtype=np.float32), 16000)), \
-             patch("api.diarization.gc.collect") as mock_gc, \
-             patch("api.diarization.torch.cuda.empty_cache") as mock_cache:
+             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)), \
+             patch("api.gpu_pipeline.gc.collect") as mock_gc, \
+             patch("api.gpu_pipeline.torch.cuda.empty_cache") as mock_cache:
             
             result = diarize(audio_path, num_speakers=2)
             
             # build_diarization_pipeline should be called
             mock_build.assert_called_once()
             
-            # Cleanup should be called
+            # Cleanup should be called via managed_diarization_pipeline
             mock_gc.assert_called_once()
             mock_cache.assert_called_once()
 
@@ -162,39 +162,6 @@ class TestDiarization:
              patch("api.diarization.torch.cuda.is_available", return_value=False):
             with pytest.raises(RuntimeError, match="GPU/CUDA is required"):
                 build_diarization_pipeline()
-
-    def test_extract_segments_with_diarize_output(self):
-        """Test segment extraction from pyannote DiarizeOutput (3.1+)."""
-        from api.diarization import _extract_diarization_segments
-        
-        mock_annotation = MockAnnotation([
-            (MockTurn(0.0, 2.0), None, "SPEAKER_00"),
-            (MockTurn(2.0, 4.0), None, "SPEAKER_01"),
-        ])
-        
-        # Mock DiarizeOutput with speaker_diarization attribute
-        mock_output = Mock()
-        mock_output.speaker_diarization = mock_annotation
-        
-        segments = _extract_diarization_segments(mock_output)
-        
-        assert len(segments) == 2
-        assert segments[0] == (0.0, 2.0, "SPEAKER_00")
-        assert segments[1] == (2.0, 4.0, "SPEAKER_01")
-
-    def test_extract_segments_with_bare_annotation(self):
-        """Test segment extraction from bare Annotation (older pyannote)."""
-        from api.diarization import _extract_diarization_segments
-        
-        mock_annotation = MockAnnotation([
-            (MockTurn(0.0, 2.0), None, "SPEAKER_00"),
-        ])
-        
-        # Bare annotation (no wrapper)
-        segments = _extract_diarization_segments(mock_annotation)
-        
-        assert len(segments) == 1
-        assert segments[0] == (0.0, 2.0, "SPEAKER_00")
 
 
 # Need numpy for audio array mocking

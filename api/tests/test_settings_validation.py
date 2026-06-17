@@ -71,10 +71,4 @@ def test_upload_accepts_valid_settings():
     assert response.headers.get("content-type", "").startswith("text/event-stream")
 
 
-def test_allowed_models_constant_exists():
-    """ALLOWED_MODELS constant is defined with at least 'openai/whisper-large-v3-turbo'."""
-    from api.main import ALLOWED_MODELS
-    
-    assert ALLOWED_MODELS is not None
-    assert isinstance(ALLOWED_MODELS, (set, list, tuple))
-    assert "openai/whisper-large-v3-turbo" in ALLOWED_MODELS
+

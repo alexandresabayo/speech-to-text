@@ -21,7 +21,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -48,7 +47,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -72,7 +70,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -99,7 +96,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Alice", "SPEAKER_01": "Bob"},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -121,7 +117,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -143,7 +138,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -166,7 +160,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)
@@ -190,7 +183,6 @@ class TestTextExporter:
         request = ExportRequest(
             transcript=transcript,
             display_names={"SPEAKER_00": "Speaker 1", "SPEAKER_01": "Speaker 2"},
-            format="txt",
             metadata=metadata
         )
         result = exporter.export(request)

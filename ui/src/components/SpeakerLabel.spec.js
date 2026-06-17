@@ -3,32 +3,47 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import SpeakerLabel from './SpeakerLabel.vue'
 
-class MockSpeakerDisplayMapping {
+/**
+ * Minimal stand-in for SpeakerRegistry.
+ *
+ * SpeakerLabel.vue talks to the registry through exactly three methods —
+ * getDisplayName, getColor, and rename — all accessed via
+ * `speakerRegistry?.value?.X(...)`. This mock implements only that surface,
+ * provided under the 'speakerRegistry' key the component actually injects
+ * (see ui/src/utils/SpeakerRegistry.js, which merged the old
+ * SpeakerDisplayMapping + ColorAssignment injectables into one).
+ */
+class MockSpeakerRegistry {
   constructor() {
-    this.mappings = {}
+    this.names = {}
+    this.colors = {}
   }
 
   getDisplayName(speakerId) {
-    return this.mappings[speakerId] || speakerId
+    return this.names[speakerId] ?? speakerId
   }
 
-  renameSpeaker(speakerId, newName) {
+  getColor(speakerId) {
+    return this.colors[speakerId] ?? '#E3746C'
+  }
+
+  rename(speakerId, newName) {
     if (newName && newName.trim()) {
-      this.mappings[speakerId] = newName
+      this.names[speakerId] = newName
     } else {
-      delete this.mappings[speakerId]
+      delete this.names[speakerId]
     }
   }
 }
 
 describe('SpeakerLabel', () => {
-  let mockMapping
+  let mockRegistry
 
   beforeEach(() => {
-    mockMapping = ref(new MockSpeakerDisplayMapping())
+    mockRegistry = ref(new MockSpeakerRegistry())
   })
 
-  const createWrapper = (props = {}, mockSpeakerDisplayMapping = null) => {
+  const createWrapper = (props = {}) => {
     return mount(SpeakerLabel, {
       props: {
         speakerId: 'SPEAKER_00',
@@ -36,7 +51,7 @@ describe('SpeakerLabel', () => {
       },
       global: {
         provide: {
-          speakerDisplayMapping: mockSpeakerDisplayMapping || mockMapping
+          speakerRegistry: mockRegistry
         }
       }
     })
@@ -44,41 +59,51 @@ describe('SpeakerLabel', () => {
 
   it('displays the speaker ID when no mapping exists', () => {
     const wrapper = createWrapper()
-    expect(wrapper.find('[data-testid="speaker-label"]').text()).toContain('SPEAKER_00')
+    expect(wrapper.find('[data-testid="speaker-name"]').text()).toContain('SPEAKER_00')
   })
 
-  it('displays the display name from mapping', () => {
-    mockMapping.value.mappings = { 'SPEAKER_00': 'Alice' }
+  it('displays the display name from the registry', () => {
+    mockRegistry.value.names = { SPEAKER_00: 'Alice' }
     const wrapper = createWrapper()
-    expect(wrapper.find('[data-testid="speaker-label"]').text()).toContain('Alice')
+    expect(wrapper.find('[data-testid="speaker-name"]').text()).toContain('Alice')
   })
 
-  it('does not show pencil icon regardless of isFirstOccurrence', () => {
-    const wrapperTrue = createWrapper({ isFirstOccurrence: true })
-    expect(wrapperTrue.find('[data-testid="pencil-icon"]').exists()).toBe(false)
-    const wrapperFalse = createWrapper({ isFirstOccurrence: false })
-    expect(wrapperFalse.find('[data-testid="pencil-icon"]').exists()).toBe(false)
+  it('falls back to the raw speaker ID when no registry is injected', () => {
+    // No `provide` at all — exercises the
+    // `speakerRegistry?.value?.getDisplayName(...) ?? props.speakerId`
+    // fallback chain directly. This is the exact path that let the old
+    // tests pass for the wrong reason when the provide key was mismatched.
+    const wrapper = mount(SpeakerLabel, {
+      props: { speakerId: 'SPEAKER_00' }
+    })
+    expect(wrapper.find('[data-testid="speaker-name"]').text()).toContain('SPEAKER_00')
   })
 
-  it('has hover underline and text color on speaker name span', async () => {
+  it('applies the registry color to the speaker name', () => {
+    mockRegistry.value.colors = { SPEAKER_00: '#FF0000' }
     const wrapper = createWrapper()
-    const span = wrapper.find('.speaker-label span')
+    const span = wrapper.find('[data-testid="speaker-name"]')
+    expect(span.element.style.color).toBe('rgb(255, 0, 0)')
+  })
+
+  it('has speaker name with correct class', () => {
+    const wrapper = createWrapper()
+    const span = wrapper.find('[data-testid="speaker-name"]')
     expect(span.exists()).toBe(true)
     expect(span.classes()).toContain('speaker-name')
   })
 
   it('enters edit mode on click', async () => {
     const wrapper = createWrapper()
-    // Find the clickable span (the one with @click handler, which is the first child span)
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
     expect(wrapper.find('[data-testid="speaker-edit-input"]').exists()).toBe(true)
   })
 
   it('pre-fills edit input with current display name', async () => {
-    mockMapping.value.mappings = { 'SPEAKER_00': 'Alice' }
+    mockRegistry.value.names = { SPEAKER_00: 'Alice' }
     const wrapper = createWrapper()
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
     const input = wrapper.find('[data-testid="speaker-edit-input"]')
     expect(input.element.value).toBe('Alice')
@@ -86,63 +111,50 @@ describe('SpeakerLabel', () => {
 
   it('saves on Enter key', async () => {
     const wrapper = createWrapper()
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
-    await wrapper.vm.$nextTick()
     const input = wrapper.find('[data-testid="speaker-edit-input"]')
     await input.setValue('Bob')
-    // Trigger keydown with Enter key
     await input.trigger('keydown', { key: 'Enter', preventDefault: vi.fn() })
-    // Need to wait for the saveEdit function to complete
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
-    // The mapping should have been updated
-    expect(mockMapping.value.mappings['SPEAKER_00']).toBe('Bob')
+
+    expect(mockRegistry.value.getDisplayName('SPEAKER_00')).toBe('Bob')
+    expect(wrapper.find('[data-testid="speaker-edit-input"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="speaker-name"]').text()).toContain('Bob')
   })
 
-  it('cancels on Escape key', async () => {
+  it('cancels on Escape key without saving', async () => {
     const wrapper = createWrapper()
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
-    await wrapper.vm.$nextTick()
     const input = wrapper.find('[data-testid="speaker-edit-input"]')
     await input.setValue('Bob')
-    await input.trigger('keydown.escape')
-    // Need to wait for the cancelEdit function to complete
+    await input.trigger('keydown', { key: 'Escape' })
     await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
-    // The mapping should NOT have been updated
-    expect(mockMapping.value.mappings['SPEAKER_00']).toBeUndefined()
+
+    expect(mockRegistry.value.getDisplayName('SPEAKER_00')).toBe('SPEAKER_00')
+    expect(wrapper.find('[data-testid="speaker-edit-input"]').exists()).toBe(false)
   })
 
   it('saves on blur', async () => {
     const wrapper = createWrapper()
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
-    await wrapper.vm.$nextTick()
     const input = wrapper.find('[data-testid="speaker-edit-input"]')
     await input.setValue('Bob')
     await input.trigger('blur')
-    // Need to wait for the saveEdit function to complete
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
-    // The mapping should have been updated
-    expect(mockMapping.value.mappings['SPEAKER_00']).toBe('Bob')
+
+    expect(mockRegistry.value.getDisplayName('SPEAKER_00')).toBe('Bob')
   })
 
   it('reverts to raw ID when empty name is saved', async () => {
-    mockMapping.value.mappings = { 'SPEAKER_00': 'Alice' }
+    mockRegistry.value.names = { SPEAKER_00: 'Alice' }
     const wrapper = createWrapper()
-    const clickableSpan = wrapper.find('.speaker-label span')
+    const clickableSpan = wrapper.find('[data-testid="speaker-name"]')
     await clickableSpan.trigger('click')
-    await wrapper.vm.$nextTick()
     const input = wrapper.find('[data-testid="speaker-edit-input"]')
     await input.setValue('')
     await input.trigger('blur')
-    // Need to wait for the saveEdit function to complete
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
-    // The mapping should have been removed
-    expect('SPEAKER_00' in mockMapping.value.mappings).toBe(false)
+
+    expect(mockRegistry.value.getDisplayName('SPEAKER_00')).toBe('SPEAKER_00')
   })
 })

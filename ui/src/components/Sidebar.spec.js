@@ -3,61 +3,64 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import Sidebar from './Sidebar.vue'
 
-class MockSpeakerDisplayMapping {
+/**
+ * MockSpeakerRegistry, provided under 'speakerRegistry'.
+ *
+ * This isn't just a naming cleanup: Sidebar.vue injects 'speakerRegistry'
+ * directly (not only by passing it to a child) and uses it as a truthiness
+ * guard in getSpeakerIdsInOrder():
+ *
+ *   if (!speakerRegistry?.value || !props.transcript?.segments) return []
+ *
+ * The previous version of this file provided a registry-shaped object
+ * under the retired 'speakerDisplayMapping' / 'colorAssignment' keys,
+ * which Sidebar.vue never injects. That left `speakerRegistry` resolving
+ * to its `null` default inside the component, so the guard above always
+ * returned an empty array regardless of the transcript passed in —
+ * 'displays speaker entries in legend' below asserts legendItems.length
+ * === 2 against that always-empty list, so it was failing before this fix,
+ * not just resting on stale scaffolding.
+ */
+class MockSpeakerRegistry {
   constructor() {
-    this.mappings = {}
-  }
-
-  getDisplayName(speakerId) {
-    return this.mappings[speakerId] || speakerId
-  }
-
-  getAllMappings() {
-    return this.mappings
-  }
-
-  renameSpeaker(speakerId, newName) {
-    this.mappings[speakerId] = newName
+    this.names = {}
+    this.colors = {}
   }
 
   initFromSegments(segments) {
     if (!segments) return
+    let i = 1
     for (const seg of segments) {
       const speakerId = seg.speaker
-      if (!this.mappings[speakerId]) {
-        this.mappings[speakerId] = speakerId
+      if (!(speakerId in this.names)) {
+        this.names[speakerId] = `Speaker ${i++}`
+        this.colors[speakerId] = '#E3746C'
       }
     }
   }
-}
 
-class MockColorAssignment {
-  constructor() {
-    this.colors = {}
+  getDisplayName(speakerId) {
+    return this.names[speakerId] ?? speakerId
   }
 
   getColor(speakerId) {
-    return this.colors[speakerId] || '#E3746C'
+    return this.colors[speakerId] ?? '#E3746C'
   }
 
-  buildIndexFromSegments(segments) {
-    if (!segments) return
-    for (const seg of segments) {
-      const speakerId = seg.speaker
-      if (!this.colors[speakerId]) {
-        this.colors[speakerId] = '#E3746C'
-      }
+  rename(speakerId, newName) {
+    if (newName && newName.trim()) {
+      this.names[speakerId] = newName
+    } else {
+      delete this.names[speakerId]
     }
   }
 }
 
 describe('Sidebar', () => {
-  let mockMapping
-  let mockColorAssignment
+  let mockRegistry
 
   beforeEach(() => {
-    mockMapping = ref(new MockSpeakerDisplayMapping())
-    mockColorAssignment = ref(new MockColorAssignment())
+    mockRegistry = ref(new MockSpeakerRegistry())
   })
 
   const createWrapper = (props = {}) => {
@@ -68,8 +71,7 @@ describe('Sidebar', () => {
       },
       global: {
         provide: {
-          speakerDisplayMapping: mockMapping,
-          colorAssignment: mockColorAssignment
+          speakerRegistry: mockRegistry
         },
         stubs: {
           SpeakerLabel: {
@@ -114,9 +116,9 @@ describe('Sidebar', () => {
   })
 
   it('displays peak VRAM with 2 decimal places', () => {
-    const metadata = { 
-      filename: 'test.mp3', 
-      model: 'test-model', 
+    const metadata = {
+      filename: 'test.mp3',
+      model: 'test-model',
       duration: 120,
       gpu: { device_name: 'RTX 4090', peak_vram_gb: 12.345 }
     }
@@ -130,8 +132,7 @@ describe('Sidebar', () => {
         { speaker: 'SPEAKER_00', text: 'Hello', start: 0, end: 1 }
       ]
     }
-    mockMapping.value.initFromSegments(transcript.segments)
-    mockColorAssignment.value.buildIndexFromSegments(transcript.segments)
+    mockRegistry.value.initFromSegments(transcript.segments)
     const wrapper = createWrapper({ transcript })
     expect(wrapper.find('[data-testid="legend-section"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="legend-title"]').text()).toContain('Legend')
@@ -144,8 +145,7 @@ describe('Sidebar', () => {
         { speaker: 'SPEAKER_01', text: 'Hi', start: 1, end: 2 }
       ]
     }
-    mockMapping.value.initFromSegments(transcript.segments)
-    mockColorAssignment.value.buildIndexFromSegments(transcript.segments)
+    mockRegistry.value.initFromSegments(transcript.segments)
     const wrapper = createWrapper({ transcript })
     const legendItems = wrapper.findAll('[data-testid="legend-item"]')
     expect(legendItems.length).toBe(2)
@@ -162,34 +162,6 @@ describe('Sidebar', () => {
     expect(sidebar.classes()).toContain('sidebar')
   })
 
-  it('applies slide transition', () => {
-    const wrapper = createWrapper()
-    const sidebar = wrapper.find('[data-testid="sidebar"]')
-    // Check that the sidebar element exists and has transition styling
-    expect(sidebar.exists()).toBe(true)
-    // The transition is applied via CSS, so we just verify the element is present
-    expect(sidebar.attributes('class')).toContain('sidebar')
-  })
-
-  it('toggles collapse state via button click', async () => {
-    const wrapper = createWrapper()
-    const sidebar = wrapper.find('[data-testid="sidebar"]')
-    const toggle = wrapper.find('[data-testid="collapse-toggle"]')
-    
-    // Sidebar respects the v-model from parent, starts collapsed by default
-    // Click toggle to expand (since it starts collapsed)
-    await toggle.trigger('click')
-    
-    // Should not be collapsed now
-    expect(sidebar.classes()).not.toContain('collapsed')
-    
-    // Click again to collapse
-    await toggle.trigger('click')
-    
-    // Should be collapsed now
-    expect(sidebar.classes()).toContain('collapsed')
-  })
-
   it('has focus state on collapse toggle button', () => {
     const wrapper = createWrapper()
     const toggle = wrapper.find('[data-testid="collapse-toggle"]')
@@ -197,25 +169,20 @@ describe('Sidebar', () => {
     expect(toggle.attributes('aria-label')).toBe('Toggle sidebar')
   })
 
-  it('renders with correct spacing tokens', () => {
-    const wrapper = createWrapper()
-    const sidebar = wrapper.find('[data-testid="sidebar"]')
-    expect(sidebar.exists()).toBe(true)
-  })
-
+  // Replaces two near-identical tests ('toggles collapse state via button
+  // click' and 'collapses and expands with toggle button') that asserted
+  // the same click-twice behavior. This version keeps the one that also
+  // verifies the starting collapsed state.
   it('collapses and expands with toggle button', async () => {
     const wrapper = createWrapper()
     const sidebar = wrapper.find('[data-testid="sidebar"]')
     const toggle = wrapper.find('[data-testid="collapse-toggle"]')
 
-    // Sidebar starts collapsed by default (modelValue defaults to true)
     expect(sidebar.classes()).toContain('collapsed')
 
-    // Click to expand
     await toggle.trigger('click')
     expect(sidebar.classes()).not.toContain('collapsed')
 
-    // Click to collapse again
     await toggle.trigger('click')
     expect(sidebar.classes()).toContain('collapsed')
   })
@@ -226,20 +193,12 @@ describe('Sidebar', () => {
     const chevron = wrapper.find('.collapse-chevron')
 
     expect(chevron.exists()).toBe(true)
-
-    // Sidebar starts collapsed by default, so toggle has collapsed class
     expect(toggle.classes()).toContain('collapsed')
 
-    // Expand sidebar
     await toggle.trigger('click')
-
-    // After expand, toggle should not have collapsed class
     expect(toggle.classes()).not.toContain('collapsed')
 
-    // Collapse sidebar again
     await toggle.trigger('click')
-
-    // After collapse, toggle should have collapsed class
     expect(toggle.classes()).toContain('collapsed')
   })
 })

@@ -3,56 +3,45 @@ import { ref, watch, inject, computed } from 'vue'
 import SpeakerLabel from './SpeakerLabel.vue'
 
 const props = defineProps({
-  jobId: {
-    type: String,
-    required: false
-  },
-  transcript: {
-    type: Object,
-    default: null
-  },
-  paragraphs: {
-    type: String,
-    default: null
-  },
-  partialTranscript: {
-    type: Object,
-    default: null
-  }
+  jobId:             { type: String,  required: false },
+  transcript:        { type: Object,  default: null },
+  paragraphs:        { type: String,  default: null },
+  partialTranscript: { type: Object,  default: null }
 })
 
-const speakerDisplayMapping = inject('speakerDisplayMapping', null)
-const colorAssignment = inject('colorAssignment', null)
+// Single registry replaces two separate injectables
+const speakerRegistry = inject('speakerRegistry', null)
 
 const paragraphsRef = ref(null)
 
 watch(() => props.paragraphs, (p) => {
-  if (p) {
-    paragraphsRef.value = p
-  }
+  if (p) paragraphsRef.value = p
 }, { immediate: true })
 
 function formatTimestamp(seconds) {
-  const hours = Math.floor(seconds / 3600)
+  const hours   = Math.floor(seconds / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)
-  const secs = Math.floor(seconds % 60)
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  const secs    = Math.floor(seconds % 60)
+  return [
+    hours.toString().padStart(2, '0'),
+    minutes.toString().padStart(2, '0'),
+    secs.toString().padStart(2, '0'),
+  ].join(':')
 }
 
 const paragraphData = computed(() => {
   if (paragraphsRef.value) {
-    const lines = paragraphsRef.value.split('\n').filter(line => line.trim())
-    return lines.map(line => {
-      const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
-      if (match) {
-        return {
-          speaker: match[2],
-          text: match[3],
-          timestamp: parseFloat(match[1])
+    return paragraphsRef.value
+      .split('\n')
+      .filter(line => line.trim())
+      .map(line => {
+        const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
+        if (match) {
+          return { speaker: match[2], text: match[3], timestamp: parseFloat(match[1]) }
         }
-      }
-      return null
-    }).filter(Boolean)
+        return null
+      })
+      .filter(Boolean)
   }
 
   if (props.partialTranscript?.segments?.length > 0) {
@@ -77,9 +66,7 @@ const paragraphData = computed(() => {
 function isFirstOccurrence(speakerId, index) {
   if (index === 0) return true
   for (let i = 0; i < index; i++) {
-    if (paragraphData.value[i]?.speaker === speakerId) {
-      return false
-    }
+    if (paragraphData.value[i]?.speaker === speakerId) return false
   }
   return true
 }
@@ -95,7 +82,6 @@ function isFirstOccurrence(speakerId, index) {
         data-testid="paragraph"
         class="paragraph-row"
       >
-        <!-- Left column: Timestamp -->
         <div class="timestamp-cell">
           <span
             v-if="para.timestamp !== null"
@@ -107,7 +93,6 @@ function isFirstOccurrence(speakerId, index) {
           <span v-else class="timestamp-placeholder" data-testid="timestamp"></span>
         </div>
 
-        <!-- Right column: Speaker + Text stacked -->
         <div class="content-cell">
           <div class="speaker-wrapper">
             <SpeakerLabel
@@ -115,12 +100,9 @@ function isFirstOccurrence(speakerId, index) {
               :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
             />
           </div>
-          <span class="paragraph-text" data-testid="paragraph-text">
-            {{ para.text }}
-          </span>
+          <span class="paragraph-text" data-testid="paragraph-text">{{ para.text }}</span>
         </div>
 
-        <!-- Row separator (except last) -->
         <div v-if="index < paragraphData.length - 1" class="row-separator" data-testid="row-separator"></div>
       </div>
     </div>
@@ -129,9 +111,7 @@ function isFirstOccurrence(speakerId, index) {
 </template>
 
 <style scoped>
-.result-state {
-  width: 100%;
-}
+.result-state { width: 100%; }
 
 .paragraphs-container {
   display: flex;
@@ -146,10 +126,7 @@ function isFirstOccurrence(speakerId, index) {
   animation: fadeUp 0.3s ease forwards;
 }
 
-.timestamp-cell {
-  flex-shrink: 0;
-  padding-top: 2px;
-}
+.timestamp-cell { flex-shrink: 0; padding-top: 2px; }
 
 .timestamp {
   font-family: var(--font-mono);
@@ -158,20 +135,17 @@ function isFirstOccurrence(speakerId, index) {
   min-width: 56px;
 }
 
-.timestamp-placeholder {
-  min-width: 56px;
-}
+.timestamp-placeholder { min-width: 56px; }
 
 .content-cell {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+  padding: 2px;
 }
 
-.speaker-wrapper {
-  display: inline-block;
-}
+.speaker-wrapper { display: inline-block; }
 
 .paragraph-text {
   font-size: 13px;
@@ -189,18 +163,10 @@ function isFirstOccurrence(speakerId, index) {
   margin: 0 calc(-1 * var(--s4));
 }
 
-.paragraph-row:focus {
-  outline: none;
-}
+.paragraph-row:focus { outline: none; }
 
 @keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 </style>

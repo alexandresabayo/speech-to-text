@@ -360,7 +360,7 @@ onUnmounted(() => document.removeEventListener('click', onOutsideClick))
 
 .sp-seg-btn.active {
   background: var(--accent);
-  color: var(--accent-fg);
-  font-weight: bold;
+  color: var(--text-dim);
+  font-size: 11px;
 }
 </style>

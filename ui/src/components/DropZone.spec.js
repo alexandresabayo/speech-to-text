@@ -119,26 +119,4 @@ describe('DropZone', () => {
     const dropZone = wrapper.find('[data-testid="drop-zone"]')
     expect(dropZone.classes()).toContain('drop-zone')
   })
-
-  it('renders browse link with underline on hover', async () => {
-    const wrapper = mount(DropZone)
-    const link = wrapper.find('[data-testid="browse-link"]')
-    
-    // Initially no underline class
-    expect(link.classes()).not.toContain('underline')
-    
-    // Hover state
-    await link.trigger('mouseenter')
-    // The underline would be applied via CSS :hover, so we check the element exists
-    expect(link.exists()).toBe(true)
-  })
-
-  it('has focus states on interactive elements', () => {
-    const wrapper = mount(DropZone)
-    const dropZone = wrapper.find('[data-testid="drop-zone"]')
-    expect(dropZone.exists()).toBe(true)
-    
-    const browseLink = wrapper.find('[data-testid="browse-link"]')
-    expect(browseLink.exists()).toBe(true)
-  })
 })

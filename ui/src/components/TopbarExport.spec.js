@@ -1,30 +1,32 @@
-import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import Topbar from './Topbar.vue'
 
-const mockSpeakerDisplayMapping = {
-  getDisplayName: (speakerId) => speakerId,
-  getAllMappings: () => ({}),
-  renameSpeaker: () => {},
-  initFromSegments: () => {}
-}
-
-const mockColorAssignment = {
-  getColor: () => '#E3746C',
-  buildIndexFromSegments: () => {}
+/**
+ * Minimal SpeakerRegistry stand-in, provided under 'speakerRegistry'.
+ *
+ * Topbar.vue injects 'speakerRegistry' and hands it straight to
+ * useExporter(), which calls getDisplayName() when rendering TXT/SRT
+ * exports. The previous version of this file provided a registry-shaped
+ * object under the retired 'speakerDisplayMapping' / 'colorAssignment'
+ * keys — harmless only because no test in this file actually triggered an
+ * export. 'copies TXT export using the display names from the injected
+ * speakerRegistry' below is new: it's the first test in this file that
+ * gives the fixture an actual reason to exist.
+ */
+function createMockRegistry(displayNames = {}) {
+  return {
+    getDisplayName: (speakerId) => displayNames[speakerId] ?? speakerId,
+    getColor: () => '#E3746C'
+  }
 }
 
 describe('Topbar Export Controls', () => {
-  const createWrapper = (props = {}) => {
+  const createWrapper = (props = {}, registry = createMockRegistry()) => {
     return mount(Topbar, {
       global: {
         provide: {
-          speakerDisplayMapping: { value: mockSpeakerDisplayMapping },
-          colorAssignment: { value: mockColorAssignment }
-        },
-        stubs: {
-          // Stub fetch for connectivity check
-          // We'll mock the implementation in tests
+          speakerRegistry: { value: registry }
         }
       },
       props: {
@@ -61,7 +63,7 @@ describe('Topbar Export Controls', () => {
     expect(wrapper.find('[data-testid="export-controls"]').exists()).toBe(true)
   })
 
-  it('renders format dropdown trigger', () => {
+  it('renders format dropdown trigger defaulting to TXT', () => {
     const wrapper = createWrapper({
       transcript: { segments: [] },
       metadata: { filename: 'test.mp3' }
@@ -71,24 +73,13 @@ describe('Topbar Export Controls', () => {
     expect(trigger.text()).toContain('TXT')
   })
 
-  it('renders copy button', () => {
+  it('renders copy and download buttons', () => {
     const wrapper = createWrapper({
       transcript: { segments: [] },
       metadata: { filename: 'test.mp3' }
     })
-    const button = wrapper.find('[data-testid="copy-button"]')
-    expect(button.exists()).toBe(true)
-    expect(button.text()).toBe('Copy')
-  })
-
-  it('renders download button', () => {
-    const wrapper = createWrapper({
-      transcript: { segments: [] },
-      metadata: { filename: 'test.mp3' }
-    })
-    const button = wrapper.find('[data-testid="download-button"]')
-    expect(button.exists()).toBe(true)
-    expect(button.text()).toBe('Download')
+    expect(wrapper.find('[data-testid="copy-button"]').text()).toBe('Copy')
+    expect(wrapper.find('[data-testid="download-button"]').text()).toBe('Download')
   })
 
   it('shows export controls when partialTranscript is available', () => {
@@ -102,63 +93,30 @@ describe('Topbar Export Controls', () => {
     expect(wrapper.find('[data-testid="export-controls"]').exists()).toBe(true)
   })
 
-  it('has correct layout styling', () => {
-    const wrapper = createWrapper({
-      transcript: { segments: [] },
-      metadata: { filename: 'test.mp3' }
-    })
-    const exportControls = wrapper.find('[data-testid="export-controls"]')
-    expect(exportControls.classes()).toContain('export-controls')
-  })
-
-  it('format trigger has correct styling classes', () => {
-    const wrapper = createWrapper({
-      transcript: { segments: [] },
-      metadata: { filename: 'test.mp3' }
-    })
-    const trigger = wrapper.find('[data-testid="format-trigger"]')
-    expect(trigger.classes()).toContain('fmt-trigger')
-  })
-
-  it('copy button renders with correct initial text', () => {
-    const wrapper = createWrapper({
-      transcript: { segments: [] },
-      metadata: { filename: 'test.mp3' }
-    })
-    const copyButton = wrapper.find('[data-testid="copy-button"]')
-    expect(copyButton.text()).toBe('Copy')
-  })
-
-  it('accepts transcript, metadata, and paragraphs props', () => {
-    const transcript = { segments: [] }
-    const metadata = { filename: 'test.mp3' }
-    const paragraphs = 'SPEAKER: Hello'
-    
-    const wrapper = createWrapper({ transcript, metadata, paragraphs })
-    
-    expect(wrapper.props('transcript')).toEqual(transcript)
-    expect(wrapper.props('metadata')).toEqual(metadata)
-    expect(wrapper.props('paragraphs')).toEqual(paragraphs)
-  })
-
-  it('has focus states on interactive elements', () => {
-    const wrapper = createWrapper({
-      transcript: { segments: [] },
-      metadata: { filename: 'test.mp3' }
-    })
-    
-    const formatTrigger = wrapper.find('[data-testid="format-trigger"]')
-    expect(formatTrigger.exists()).toBe(true)
-    
-    const copyButton = wrapper.find('[data-testid="copy-button"]')
-    expect(copyButton.exists()).toBe(true)
-    
-    const downloadButton = wrapper.find('[data-testid="download-button"]')
-    expect(downloadButton.exists()).toBe(true)
-  })
-
   it('renders connectivity dot', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('[data-testid="connectivity-dot"]').exists()).toBe(true)
+  })
+
+  it('copies TXT export using the display names from the injected speakerRegistry', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    const wrapper = createWrapper(
+      {
+        transcript: { segments: [{ start: 0, end: 1, text: 'hi', speaker: 'SPEAKER_00' }] },
+        metadata: { filename: 'test.mp3', model: 'test-model', duration: 1.2, processing_time: 0.5 },
+        paragraphs: '[0.00] SPEAKER_00: hi'
+      },
+      createMockRegistry({ SPEAKER_00: 'Alice' })
+    )
+
+    await wrapper.find('[data-testid="copy-button"]').trigger('click')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copied = writeText.mock.calls[0][0]
+    expect(copied).toContain('Alice: hi')
+    expect(copied).not.toContain('SPEAKER_00:')
   })
 })

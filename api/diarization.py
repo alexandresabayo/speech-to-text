@@ -4,20 +4,20 @@ Uses pyannote/speaker-diarization-3.1 model (ADR-0007) to detect
 speaker segments in audio files.
 
 Per ADR-0010: Pipeline is created fresh for each diarization and explicitly
-unloaded afterwards to free GPU memory.
+unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
+encapsulated in api.gpu_pipeline.managed_diarization_pipeline — this module no
+longer contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache()
+calls.
 """
 
-import gc
 import os
 from pathlib import Path
 from typing import Any
 
 import torch
 
-# Canonical audio loading shared with asr.py (Candidate 4)
 from api.audio_io import load_audio
 
-# Diarization model configuration (ADR-0007)
 DIARIZATION_MODEL_ID = "pyannote/speaker-diarization-3.1"
 
 
@@ -25,16 +25,16 @@ def build_diarization_pipeline() -> Any:
     """Create and return a fresh diarization pipeline.
 
     Loads pyannote model from local cache directory (HF_HOME or data/models/hub).
-    Requires GPU - will raise RuntimeError if CUDA is not available.
+    Requires GPU — raises RuntimeError if CUDA is not available.
 
-    Per ADR-0010, pipeline is NOT cached. Each call creates a fresh
-    pipeline that will be explicitly unloaded after use.
+    Per ADR-0010, pipeline is NOT cached.  Use managed_diarization_pipeline() to
+    ensure it is unloaded after use.
 
     Returns:
-        A pyannote pipeline for speaker diarization
+        A pyannote pipeline for speaker diarization.
 
     Raises:
-        RuntimeError: If CUDA/GPU is not available
+        RuntimeError: If CUDA/GPU is not available or pyannote is not installed.
     """
     try:
         from pyannote.audio import Pipeline
@@ -56,22 +56,18 @@ def build_diarization_pipeline() -> Any:
         DIARIZATION_MODEL_ID,
         cache_dir=cache_dir,
     )
-    # Move pipeline to GPU - pyannote 4.0+ loads on CPU by default
+    # pyannote 4.0+ loads on CPU by default
     pipeline = pipeline.to(torch.device("cuda"))
     return pipeline
 
 
 def _extract_diarization_segments(diarization_output: Any) -> list[tuple[float, float, str]]:
-    """Extract speaker segments from pyannote diarization output.
-
-    Handles different pyannote version output formats.
-    """
+    """Extract speaker segments from pyannote diarization output."""
     annotation = getattr(
         diarization_output,
         "speaker_diarization",
         getattr(diarization_output, "annotation", diarization_output),
     )
-
     segments = []
     for turn, _, speaker_label in annotation.itertracks(yield_label=True):
         segments.append((float(turn.start), float(turn.end), str(speaker_label)))
@@ -85,51 +81,37 @@ def diarize(
 ) -> "Transcript":
     """Run speaker diarization on audio file.
 
-    Detects speaker segments and returns a Transcript with segments
-    attributed to different speakers (SPEAKER_00, SPEAKER_01, etc.).
-
-    Per ADR-0010: Pipeline is created fresh for each call (if not provided)
-    and explicitly unloaded after diarization to free GPU memory.
+    Per ADR-0010: pipeline lifecycle is managed by managed_diarization_pipeline —
+    created fresh if not provided, unloaded when done.
 
     Args:
-        audio_path: Path to audio file
-        num_speakers: Maximum number of expected speakers
-        pipeline: Optional pyannote pipeline. If provided, caller is responsible
-            for unloading it. If None, we create and unload automatically.
+        audio_path: Path to audio file.
+        num_speakers: Maximum number of expected speakers.
+        pipeline: Optional pyannote pipeline.  If provided, caller is responsible
+            for its lifecycle.  If None, one is created and unloaded automatically.
 
     Returns:
-        Transcript model with segments attributed to different speakers.
-        Note: text fields are empty and should be filled by ASR.
+        Transcript with segments attributed to different speakers (text fields empty).
     """
-    pipeline_owned = False
-    if pipeline is None:
-        pipeline = build_diarization_pipeline()
-        pipeline_owned = True
+    from api.gpu_pipeline import managed_diarization_pipeline
 
-    try:
-        audio_array, sr = load_audio(audio_path)
+    audio_array, sr = load_audio(audio_path)
+    # pyannote 4.0+ expects (channel, time) float32 tensor
+    waveform = torch.from_numpy(audio_array).contiguous().float().unsqueeze(0)
 
-        # pyannote 4.0+ expects (channel, time) float32 tensor
-        waveform = torch.from_numpy(audio_array).contiguous().float().unsqueeze(0)
+    with managed_diarization_pipeline(existing=pipeline) as pipe:
+        if hasattr(pipe, 'set_num_speakers'):
+            pipe.set_num_speakers(num_speakers)
 
-        if hasattr(pipeline, 'set_num_speakers'):
-            pipeline.set_num_speakers(num_speakers)
+        diarization_output = pipe({"waveform": waveform, "sample_rate": sr})
 
-        diarization_output = pipeline({"waveform": waveform, "sample_rate": sr})
-        segments_list = _extract_diarization_segments(diarization_output)
+    # waveform tensor released after the with-block
+    del waveform
 
-        from api.models import Segment, Transcript
+    segments_list = _extract_diarization_segments(diarization_output)
 
-        return Transcript(segments=[
-            Segment(start=start, end=end, text="", speaker=speaker_label)
-            for start, end, speaker_label in segments_list
-        ])
-
-    finally:
-        if 'waveform' in locals():
-            del waveform
-
-        if pipeline_owned and pipeline is not None:
-            del pipeline
-            gc.collect()
-            torch.cuda.empty_cache()
+    from api.models import Segment, Transcript
+    return Transcript(segments=[
+        Segment(start=start, end=end, text="", speaker=speaker_label)
+        for start, end, speaker_label in segments_list
+    ])

@@ -4,11 +4,11 @@ Uses Whisper models from Hugging Face via transformers pipeline.
 Models are loaded from local cache directory.
 
 Per ADR-0010: Pipeline is created fresh for each transcription and explicitly
-unloaded afterwards to free GPU memory. This ensures VRAM is released back
-to the system after each transcription in a single-user desktop environment.
+unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
+encapsulated in api.gpu_pipeline.managed_asr_pipeline — this module no longer
+contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache() calls.
 """
 
-import gc
 import os
 from pathlib import Path
 from typing import Any, Optional, Callable
@@ -16,11 +16,10 @@ from typing import Any, Optional, Callable
 import numpy as np
 import torch
 
-# Canonical audio loading (Candidate 4 — was duplicated here and in diarization.py)
-from api.audio_io import load_audio  # noqa: F401 — re-exported for backward compat
+# Audio I/O
+from api.audio_io import load_audio
 
-# Paragraph assembly extracted to its own module (Candidate 3)
-# Re-exported here so existing `from api.asr import assemble_paragraphs` imports keep working.
+# Paragraph assembly
 from api.paragraph_assembler import assemble_paragraphs  # noqa: F401
 
 
@@ -36,10 +35,6 @@ import types
 import importlib.util
 
 # torchcodec fails to load due to FFmpeg/libstdc++ incompatibility on this system.
-# transformers' ASR pipeline imports it during preprocessing even though we don't
-# use it — and raises RuntimeError instead of the ImportError transformers expects,
-# so the error isn't caught gracefully. Stub it out to satisfy the import and the
-# isinstance(inputs, torchcodec.decoders.AudioDecoder) check that follows.
 if "torchcodec" not in sys.modules:
     mod = types.ModuleType("torchcodec")
     mod.__spec__ = importlib.util.spec_from_loader("torchcodec", loader=None)
@@ -52,29 +47,30 @@ if "torchcodec" not in sys.modules:
     sys.modules["torchcodec"] = mod
     sys.modules["torchcodec.decoders"] = decoders
 
-# Model configuration - using Whisper Large V3 Turbo as default
+# Default model — can be overridden per-call via the model_id argument
 ASR_MODEL_ID = "openai/whisper-large-v3-turbo"
 
-# Audio directory - resolved at runtime to avoid permission errors in tests
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 
 
-def build_pipeline() -> Any:
-    """Create and return a fresh ASR pipeline.
+def build_pipeline(model_id: str = ASR_MODEL_ID) -> Any:
+    """Create and return a fresh ASR pipeline for the given model.
 
     Loads model from local cache directory (HF_HOME or data/models/hub).
-    Requires GPU - will raise RuntimeError if CUDA is not available.
+    Requires GPU — raises RuntimeError if CUDA is not available.
 
-    Note: Per ADR-0010, pipeline is NOT cached. Each call creates a fresh
-    pipeline that will be explicitly unloaded after use to free GPU memory.
+    Per ADR-0010, pipeline is NOT cached.  Use managed_asr_pipeline() to
+    ensure it is unloaded after use.
+
+    Args:
+        model_id: HuggingFace model identifier.  Defaults to ASR_MODEL_ID.
 
     Returns:
-        A transformers pipeline for automatic-speech-recognition
+        A transformers automatic-speech-recognition pipeline.
 
     Raises:
-        RuntimeError: If CUDA/GPU is not available
+        RuntimeError: If CUDA/GPU is not available.
     """
-    import torch
     from transformers import pipeline
 
     if not torch.cuda.is_available():
@@ -83,13 +79,11 @@ def build_pipeline() -> Any:
             "CPU fallback is not supported. Please ensure CUDA is available."
         )
 
-    cache_dir = os.environ.get("HF_HOME")
-    if not cache_dir:
-        cache_dir = "data/models/hub"
+    cache_dir = os.environ.get("HF_HOME") or "data/models/hub"
 
     return pipeline(
         "automatic-speech-recognition",
-        model=ASR_MODEL_ID,
+        model=model_id,
         torch_dtype="float16",
         device=0,
         model_kwargs={"cache_dir": cache_dir, "attn_implementation": "sdpa"},
@@ -108,7 +102,6 @@ def _get_speaker_for_timestamp(
         if start <= timestamp < end:
             return speaker
 
-    # Fall back to closest segment
     closest_speaker = "SPEAKER_00"
     closest_dist = float('inf')
     for start, end, speaker in diarization_segments:
@@ -127,21 +120,14 @@ def transcribe_with_diarization(
 ) -> "Transcript":
     """Transcribe audio file with diarization and return Transcript domain model.
 
-    This is the main entry point that runs diarization (if needed) followed by ASR.
-    For two-phase processing (show diarization results first), use diarize() then asr_only().
-
-    Per ADR-0010: Pipeline is created fresh for each call (if not provided)
-    and explicitly unloaded after transcription to free GPU memory.
+    Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
+    created fresh if not provided, unloaded when done.
     """
     from api.models import JobConfiguration, Segment, Transcript
-
-    pipeline_owned = False
-    if pipeline is None:
-        pipeline = build_pipeline()
-        pipeline_owned = True
+    from api.gpu_pipeline import managed_asr_pipeline
 
     if config is None:
-        config = JobConfiguration(asr_model="", language="english", num_speakers=1)
+        config = JobConfiguration(asr_model=ASR_MODEL_ID, language="english", num_speakers=1)
 
     diarization_segments = []
     if config.num_speakers > 1:
@@ -159,20 +145,20 @@ def transcribe_with_diarization(
             )
             diarization_segments = []
 
-    try:
-        array, sr = load_audio(audio_path)
+    segment_models: list[Segment] = []
+    array, sr = load_audio(audio_path)
 
-        chunk_length_s = 30
-        chunk_samples = chunk_length_s * sr
-        segment_models: list[Segment] = []
+    chunk_length_s = 30
+    chunk_samples = chunk_length_s * sr
 
+    with managed_asr_pipeline(config.asr_model, existing=pipeline) as pipe:
         for chunk_start in range(0, len(array), chunk_samples):
             chunk_end = min(chunk_start + chunk_samples, len(array))
             chunk_array = array[chunk_start:chunk_end]
             offset_s = chunk_start / sr
             chunk_duration_s = (chunk_end - chunk_start) / sr
 
-            result = pipeline(
+            result = pipe(
                 {"array": chunk_array, "sampling_rate": sr},
                 generate_kwargs={"language": config.language, "task": "transcribe"},
                 return_timestamps=True,
@@ -198,17 +184,11 @@ def transcribe_with_diarization(
                     if diarization_segments
                     else "SPEAKER_00"
                 )
-
                 segment_models.append(
                     Segment(start=float(start), end=float(end), text=text, speaker=speaker)
                 )
 
-        return Transcript(segments=segment_models)
-    finally:
-        if pipeline_owned and pipeline is not None:
-            del pipeline
-            gc.collect()
-            torch.cuda.empty_cache()
+    return Transcript(segments=segment_models)
 
 
 def asr_only(
@@ -218,37 +198,31 @@ def asr_only(
     diarization_segments: Optional[list[tuple[float, float, str]]] = None,
     chunk_callback: Optional[Callable[[int, int, float, float], None]] = None
 ) -> "Transcript":
-    """Run ASR only on audio file with optional pre-computed diarization segments.
+    """Run ASR only with optional pre-computed diarization segments.
 
-    Use this for two-phase processing: first run diarize(), display results,
-    then run asr_only() with the diarization segments.
-
-    Per ADR-0010: Pipeline is created fresh for each call (if not provided)
-    and explicitly unloaded after transcription to free GPU memory.
+    Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
+    created fresh if not provided, unloaded when done.  ChunkProcessingError
+    is raised (and GPU memory is still freed) on per-chunk failures.
     """
     from api.models import JobConfiguration, Segment, Transcript
+    from api.gpu_pipeline import managed_asr_pipeline
     from math import ceil
 
-    pipeline_owned = False
-    if pipeline is None:
-        pipeline = build_pipeline()
-        pipeline_owned = True
-
     if config is None:
-        config = JobConfiguration(asr_model="", language="english", num_speakers=1)
+        config = JobConfiguration(asr_model=ASR_MODEL_ID, language="english", num_speakers=1)
 
     if diarization_segments is None:
         diarization_segments = []
 
-    try:
-        array, sr = load_audio(audio_path)
+    array, sr = load_audio(audio_path)
 
-        chunk_length_s = 30
-        chunk_samples = chunk_length_s * sr
-        total_chunks = ceil(len(array) / chunk_samples)
-        audio_duration = len(array) / sr
-        segment_models: list[Segment] = []
+    chunk_length_s = 30
+    chunk_samples = chunk_length_s * sr
+    total_chunks = ceil(len(array) / chunk_samples)
+    audio_duration = len(array) / sr
+    segment_models: list[Segment] = []
 
+    with managed_asr_pipeline(config.asr_model, existing=pipeline) as pipe:
         for chunk_idx, chunk_start in enumerate(range(0, len(array), chunk_samples)):
             chunk_end = min(chunk_start + chunk_samples, len(array))
             chunk_array = array[chunk_start:chunk_end]
@@ -256,17 +230,18 @@ def asr_only(
             chunk_duration_s = (chunk_end - chunk_start) / sr
 
             try:
-                result = pipeline(
+                result = pipe(
                     {"array": chunk_array, "sampling_rate": sr},
                     generate_kwargs={"language": config.language, "task": "transcribe"},
                     return_timestamps=True,
                     batch_size=16,
                 )
             except Exception as e:
-                partial_transcript = Transcript(segments=segment_models)
+                # ChunkProcessingError propagates through the context manager's
+                # finally block, ensuring the pipeline is still unloaded.
                 raise ChunkProcessingError(
                     f"Chunk {chunk_idx} processing failed: {e}",
-                    partial_transcript
+                    Transcript(segments=segment_models),
                 )
 
             if chunk_callback is not None:
@@ -291,18 +266,8 @@ def asr_only(
                     if diarization_segments
                     else "SPEAKER_00"
                 )
-
                 segment_models.append(
                     Segment(start=float(start), end=float(end), text=text, speaker=speaker)
                 )
 
-        return Transcript(segments=segment_models)
-    finally:
-        if pipeline_owned and pipeline is not None:
-            del pipeline
-            gc.collect()
-            torch.cuda.empty_cache()
-
-
-# Backward compatibility alias
-transcribe = transcribe_with_diarization
+    return Transcript(segments=segment_models)
