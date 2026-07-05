@@ -22,10 +22,14 @@ async function checkConnectivity() {
     const res = await fetch(`${API_HOST}/api/health`)
     if (res.ok && (await res.json()).status === 'ok') {
       isConnected.value = true
+      // Stop polling once connected — assumes the backend stays up for the session;
+      // revisit if live disconnects need to be detected.
       if (connectivityInterval) { clearInterval(connectivityInterval); connectivityInterval = null }
       return
     }
-  } catch { /* fetch failed */ }
+  } catch {
+    // Network error == backend unreachable; treat the same as a non-ok health response.
+  }
   isConnected.value = false
 }
 

@@ -30,11 +30,11 @@ describe('ProcessingState', () => {
   })
 
   it('renders step label when provided', () => {
-    const props = { ...defaultProps, currentStep: 1, currentStepLabel: 'Transcribing' }
+    const props = { ...defaultProps, currentStep: 1, currentStepLabel: 'Automatic Speech Recognition' }
     const wrapper = mount(ProcessingState, { props })
     const stepLabel = wrapper.find('[data-testid="step-label"]')
     expect(stepLabel.exists()).toBe(true)
-    expect(stepLabel.text()).toContain('Transcribing')
+    expect(stepLabel.text()).toContain('Automatic Speech Recognition')
   })
 
   it('renders chunk info when provided', () => {

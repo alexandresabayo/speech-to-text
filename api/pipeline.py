@@ -13,7 +13,7 @@ Usage in tests::
     pipeline = TranscriptionPipeline()
     pipeline.run(fake_job, recorder)
     assert recorder.done_called
-    assert recorder.step_labels == ["Speaker detection", "Transcribing", "Assembling transcript"]
+    assert recorder.step_labels == ["Speaker detection", "Automatic Speech Recognition", "Assembling transcript"]
 """
 
 import time
@@ -45,7 +45,11 @@ class ProgressReporter(Protocol):
 
     def step_start(self, step: int, total: int, label: str) -> None: ...
     def step_complete(self, step: int) -> None: ...
-    def chunk(self, current: int, total: int, elapsed: float, duration: float) -> None: ...
+    def chunk(self, current: int, total: int, elapsed: float, duration: float) -> None:
+        """elapsed = audio-timeline offset of the chunk start (not wall-clock time);
+        duration = total audio length. Together they render a 'position / total'
+        progress readout, not per-chunk timing."""
+        ...
     def done(self, transcript: Transcript, paragraphs: list[Paragraph], metadata: dict) -> None: ...
     def error(self, message: str, partial: Transcript | None) -> None: ...
 
@@ -102,9 +106,11 @@ class RecordingProgressReporter:
 # ── Pipeline ──────────────────────────────────────────────────────────────────
 
 def _step_labels(num_speakers: int) -> list[str]:
+    # "Speaker detection" would be misleading when num_speakers==1 — run() skips
+    # diarization entirely in that case.
     if num_speakers > 1:
-        return ["Speaker detection", "Transcribing", "Assembling transcript"]
-    return ["Analyzing audio", "Transcribing", "Assembling transcript"]
+        return ["Speaker detection", "Automatic Speech Recognition", "Assembling transcript"]
+    return ["Analyzing audio", "Automatic Speech Recognition", "Assembling transcript"]
 
 
 class TranscriptionPipeline:
@@ -151,6 +157,10 @@ class TranscriptionPipeline:
                         for seg in result.segments
                     ]
                 except Exception as exc:
+                    # Unlike asr.transcribe_with_diarization(), we do not fall back to
+                    # single-speaker here — the SSE client expects a definitive error/done
+                    # signal, not a silent quality downgrade. Keep these paths in sync if
+                    # that policy changes.
                     reporter.error(f"Diarization failed: {exc}", None)
                     return
 
@@ -159,6 +169,7 @@ class TranscriptionPipeline:
             # ── Step 2: ASR ──────────────────────────────────────────────
             reporter.step_start(2, self.TOTAL_STEPS, labels[1])
 
+            # total audio duration, not this chunk's own — the UI shows position-in-audio.
             def _chunk_cb(current: int, total: int, elapsed: float, _dur: float) -> None:
                 reporter.chunk(current, total, elapsed, duration_s)
 

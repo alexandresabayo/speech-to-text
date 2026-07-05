@@ -6,11 +6,13 @@ const props = defineProps({
   }
 })
 
+// Duplicated in Sidebar.vue and ProcessingState.vue — keep in sync
 function formatNumber(value, decimals = 1) {
   if (value === null || value === undefined) return 'N/A'
   return value.toFixed(decimals)
 }
 
+// Duplicated in Sidebar.vue and ProcessingState.vue — keep in sync
 function formatDuration(seconds) {
   if (seconds === null || seconds === undefined) return 'N/A'
   const mins = Math.floor(seconds / 60)

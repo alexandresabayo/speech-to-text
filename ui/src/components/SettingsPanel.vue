@@ -16,15 +16,16 @@ const emit = defineEmits(['update:modelValue'])
 
 const settings = ref({ ...props.modelValue })
 
-const modelOptions = [
-  { id: 'openai/whisper-large-v3-turbo', label: 'Whisper Large V3 Turbo', sub: '~8x faster · slight quality tradeoff', available: true },
-  { id: 'openai/whisper-large-v3', label: 'Whisper Large V3', sub: 'Max accuracy · best for noisy audio', available: true },
-]
-
 const languageOptions = [
   { id: 'english', label: 'English', available: true },
   { id: 'french', label: 'French', available: true },
+  { id: 'arabic', label: 'Arabic', available: true },
 ]
+
+const modelOptions = computed(() => [
+  { id: 'openai/whisper-large-v3-turbo', label: 'Whisper Large V3 Turbo', sub: '~8x faster · slight quality tradeoff', available: settings.value.language !== 'arabic' },
+  { id: 'openai/whisper-large-v3', label: 'Whisper Large V3', sub: 'Max accuracy · best for noisy audio', available: true },
+])
 
 const speakerOptions = [1, 2, 3, 4]
 
@@ -50,7 +51,13 @@ function selectModel(opt) {
 
 function selectLanguage(opt) {
   if (!opt.available) return
-  settings.value = { ...settings.value, language: opt.id }
+  // Force whisper-large-v3 for Arabic because turbo's quality tradeoff 
+  // disproportionately hurts Arabic transcription accuracy, especially dialectal Arabic
+  const newSettings = { ...settings.value, language: opt.id }
+  if (opt.id === 'arabic') {
+    newSettings.model = 'openai/whisper-large-v3'
+  }
+  settings.value = newSettings
   languageOpen.value = false
   emit('update:modelValue', { ...settings.value })
 }
@@ -61,7 +68,7 @@ function selectSpeakers(n) {
 }
 
 const modelLabel = computed(() =>
-  modelOptions.find(m => m.id === settings.value.model)?.label ?? settings.value.model
+  modelOptions.value.find(m => m.id === settings.value.model)?.label ?? settings.value.model
 )
 
 const languageLabel = computed(() =>

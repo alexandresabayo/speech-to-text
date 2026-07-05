@@ -12,9 +12,6 @@
  *     color is tied to first-appearance order and never changes on rename
  *     are all encapsulated here — no consumer needs to know any of that.
  *
- * Streaming: addSpeaker() still exists for incremental updates; it assigns
- * both name and color in one call.
- *
  * Testability: construct one SpeakerRegistry, call initFromSegments(),
  * assert on getDisplayName / getColor / rename in a single test.
  * Previously testing the color-after-rename invariant required constructing
@@ -65,8 +62,6 @@ class SpeakerRegistry {
   }
 
   /**
-   * Get the display name for a speaker.
-   *
    * @param {string} speakerId - Raw speaker ID (e.g. "SPEAKER_00")
    * @returns {string} Display name (e.g. "Speaker 1"), or raw ID if not registered.
    */
@@ -75,7 +70,6 @@ class SpeakerRegistry {
   }
 
   /**
-   * Get the assigned color for a speaker.
    * Color is fixed at first-appearance time and never changes on rename.
    *
    * @param {string} speakerId - Raw speaker ID
@@ -102,7 +96,7 @@ class SpeakerRegistry {
   /**
    * Register a new speaker with an auto-generated name and color.
    * No-op if the speaker is already registered.
-   * Used for incremental streaming updates.
+   * Note: not currently called — speakers are registered in bulk via initFromSegments.
    *
    * @param {string} speakerId - Raw speaker ID
    */
@@ -115,37 +109,28 @@ class SpeakerRegistry {
   }
 
   /**
-   * Get all speaker IDs in first-appearance order.
-   *
-   * @returns {string[]}
+   * @returns {string[]} Speaker IDs in first-appearance order
    */
   getSpeakerIds() {
     return [...this._order]
   }
 
   /**
-   * Get the number of registered speakers.
-   *
-   * @returns {number}
+   * @returns {number} Count of registered speakers
    */
   getSpeakerCount() {
     return this._order.length
   }
 
   /**
-   * Get all current display-name mappings (raw ID → display name).
-   * Useful for passing to export functions.
-   *
-   * @returns {Object.<string, string>}
+   * @returns {Object.<string, string>} Raw ID → display name mappings
    */
   getAllMappings() {
     return { ...this._names }
   }
 
   /**
-   * Return the full color palette (for palette pickers / tests).
-   *
-   * @returns {string[]}
+   * @returns {string[]} Full color palette
    */
   getPalette() {
     return [...COLOR_PALETTE]

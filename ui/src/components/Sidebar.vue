@@ -23,6 +23,7 @@ watch(() => props.modelValue, (newVal) => {
 
 const speakerRegistry = inject('speakerRegistry', null)
 
+// Duplicated in MetadataTab.vue and ProcessingState.vue — keep in sync
 function formatDuration(seconds) {
   if (seconds === null || seconds === undefined) return 'N/A'
   const mins = Math.floor(seconds / 60)
@@ -30,11 +31,13 @@ function formatDuration(seconds) {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
+// Duplicated in MetadataTab.vue — keep in sync
 function formatNumber(value, decimals = 1) {
   if (value === null || value === undefined) return 'N/A'
   return value.toFixed(decimals)
 }
 
+// Duplicated in ProcessingState.vue — keep in sync
 function formatModelName(model) {
   if (!model) return 'N/A'
   const base = model.split('/').pop()
@@ -116,7 +119,7 @@ function getSpeakerIdsInOrder() {
               :key="speakerId"
               data-testid="legend-item"
             >
-              <SpeakerLabel :speakerId="speakerId" :isFirstOccurrence="true" />
+              <SpeakerLabel :speakerId="speakerId" />
             </div>
           </div>
         </div>

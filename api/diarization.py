@@ -63,6 +63,9 @@ def build_diarization_pipeline() -> Any:
 
 def _extract_diarization_segments(diarization_output: Any) -> list[tuple[float, float, str]]:
     """Extract speaker segments from pyannote diarization output."""
+    # pyannote's output shape differs by model/version: newer pipelines (e.g.
+    # speaker-diarization-community-1) expose .speaker_diarization, older ones
+    # (3.1) expose .annotation; fall back to the raw object for anything else.
     annotation = getattr(
         diarization_output,
         "speaker_diarization",
@@ -100,6 +103,7 @@ def diarize(
     waveform = torch.from_numpy(audio_array).contiguous().float().unsqueeze(0)
 
     with managed_diarization_pipeline(existing=pipeline) as pipe:
+        # only present on newer pyannote pipelines; older ones silently ignore num_speakers.
         if hasattr(pipe, 'set_num_speakers'):
             pipe.set_num_speakers(num_speakers)
 

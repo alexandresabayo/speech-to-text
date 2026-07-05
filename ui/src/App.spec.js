@@ -281,7 +281,7 @@ describe('App', () => {
 
   it('forwards chunk progress events to ProcessingState', async () => {
     global.fetch.mockResolvedValue(mockSseResponse([
-      [{ type: 'step', status: 'start', step: 2, total: 3, label: 'Transcribing' }],
+      [{ type: 'step', status: 'start', step: 2, total: 3, label: 'Automatic Speech Recognition' }],
       [{ type: 'chunk', current: 2, total: 10, elapsed: 12.3, duration: 60 }]
     ]))
     const wrapper = createWrapper()
@@ -297,7 +297,7 @@ describe('App', () => {
 
   it('renders the completed transcript and shows export controls once the stream finishes', async () => {
     global.fetch.mockResolvedValue(mockSseResponse([
-      [{ type: 'step', status: 'start', step: 2, total: 2, label: 'Transcribing' }],
+      [{ type: 'step', status: 'start', step: 2, total: 2, label: 'Automatic Speech Recognition' }],
       [{
         type: 'done',
         job_id: 'job-123',

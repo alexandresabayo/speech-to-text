@@ -271,4 +271,170 @@ describe('SettingsPanel', () => {
     // Dropdown should be closed after outside click
     expect(wrapper.find('[data-testid="model-menu"]').exists()).toBe(false)
   })
+
+  // ── Arabic Language Tests ────────────────────────────────────────
+
+  it('displays Arabic in language dropdown', async () => {
+    const trigger = wrapper.find('[data-testid="language-trigger"]')
+    await trigger.trigger('click')
+    
+    const menuItems = wrapper.findAll('.sp-menu-item')
+    const labels = menuItems.map(item => item.text())
+    expect(labels.some(label => label.includes('Arabic'))).toBe(true)
+  })
+
+  it('selecting Arabic sets model to whisper-large-v3 and emits update', async () => {
+    const trigger = wrapper.find('[data-testid="language-trigger"]')
+    await trigger.trigger('click')
+    
+    const menuItems = wrapper.findAll('.sp-menu-item')
+    const arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    expect(wrapper.emitted('update:modelValue')).toBeTruthy()
+    const emittedValue = wrapper.emitted('update:modelValue')[0][0]
+    expect(emittedValue.language).toBe('arabic')
+    expect(emittedValue.model).toBe('openai/whisper-large-v3')
+  })
+
+  it('model dropdown shows Whisper Large V3 when Arabic is selected', async () => {
+    const trigger = wrapper.find('[data-testid="language-trigger"]')
+    await trigger.trigger('click')
+    
+    const menuItems = wrapper.findAll('.sp-menu-item')
+    const arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    const modelTrigger = wrapper.find('[data-testid="model-trigger"]')
+    expect(modelTrigger.text()).toContain('Whisper Large V3')
+  })
+
+  it('turbo option is disabled when Arabic is selected', async () => {
+    const trigger = wrapper.find('[data-testid="language-trigger"]')
+    await trigger.trigger('click')
+    
+    const menuItems = wrapper.findAll('.sp-menu-item')
+    const arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    // Open model dropdown to check turbo option
+    const modelTrigger = wrapper.find('[data-testid="model-trigger"]')
+    await modelTrigger.trigger('click')
+    
+    const modelMenuItems = wrapper.findAll('.sp-menu-item')
+    const turboOption = modelMenuItems.find(item => item.text().includes('Turbo'))
+    expect(turboOption.classes()).toContain('disabled')
+  })
+
+  it('clicking turbo option is no-op when Arabic is selected', async () => {
+    // First select Arabic
+    const langTrigger = wrapper.find('[data-testid="language-trigger"]')
+    await langTrigger.trigger('click')
+    let menuItems = wrapper.findAll('.sp-menu-item')
+    let arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    // Get the initial emission count
+    const initialEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    
+    // Open model dropdown and try to click turbo
+    const modelTrigger = wrapper.find('[data-testid="model-trigger"]')
+    await modelTrigger.trigger('click')
+    
+    const modelMenuItems = wrapper.findAll('.sp-menu-item')
+    const turboOption = modelMenuItems.find(item => item.text().includes('Turbo'))
+    await turboOption.trigger('click')
+    
+    // Should not emit any new update since turbo is disabled
+    const finalEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    expect(finalEmissions).toBe(initialEmissions)
+  })
+
+  it('switching from Arabic to English does not change model if already on large-v3', async () => {
+    // Start with Arabic selected and model on large-v3
+    const langTrigger = wrapper.find('[data-testid="language-trigger"]')
+    await langTrigger.trigger('click')
+    let menuItems = wrapper.findAll('.sp-menu-item')
+    let arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    // Verify we're on large-v3
+    expect(wrapper.vm.settings.model).toBe('openai/whisper-large-v3')
+    
+    // Get initial emission count
+    const initialEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    
+    // Switch to English - need to reopen the dropdown
+    await langTrigger.trigger('click')
+    menuItems = wrapper.findAll('.sp-menu-item')
+    const englishOption = menuItems.find(item => item.text().includes('English'))
+    await englishOption.trigger('click')
+    
+    // Model should still be large-v3, not reverted to turbo
+    const finalEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    const emittedValue = wrapper.emitted('update:modelValue')[finalEmissions - 1][0]
+    expect(emittedValue.model).toBe('openai/whisper-large-v3')
+    expect(emittedValue.language).toBe('english')
+  })
+
+  it('switching from Arabic to French does not change model if already on large-v3', async () => {
+    // Start with Arabic selected and model on large-v3
+    const langTrigger = wrapper.find('[data-testid="language-trigger"]')
+    await langTrigger.trigger('click')
+    let menuItems = wrapper.findAll('.sp-menu-item')
+    let arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    // Get initial emission count
+    const initialEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    
+    // Switch to French - need to reopen the dropdown
+    await langTrigger.trigger('click')
+    menuItems = wrapper.findAll('.sp-menu-item')
+    const frenchOption = menuItems.find(item => item.text().includes('French'))
+    await frenchOption.trigger('click')
+    
+    // Model should still be large-v3
+    const finalEmissions = wrapper.emitted('update:modelValue')?.length || 0
+    const emittedValue = wrapper.emitted('update:modelValue')[finalEmissions - 1][0]
+    expect(emittedValue.model).toBe('openai/whisper-large-v3')
+    expect(emittedValue.language).toBe('french')
+  })
+
+  it('turbo option is re-enabled when switching away from Arabic', async () => {
+    // Start with Arabic selected
+    const langTrigger = wrapper.find('[data-testid="language-trigger"]')
+    await langTrigger.trigger('click')
+    let menuItems = wrapper.findAll('.sp-menu-item')
+    let arabicOption = menuItems.find(item => item.text().includes('Arabic'))
+    await arabicOption.trigger('click')
+    
+    // Switch to English
+    await langTrigger.trigger('click')
+    menuItems = wrapper.findAll('.sp-menu-item')
+    const englishOption = menuItems.find(item => item.text().includes('English'))
+    await englishOption.trigger('click')
+    
+    // Open model dropdown and check turbo option is enabled
+    const modelTrigger = wrapper.find('[data-testid="model-trigger"]')
+    await modelTrigger.trigger('click')
+    
+    const modelMenuItems = wrapper.findAll('.sp-menu-item')
+    const turboOption = modelMenuItems.find(item => item.text().includes('Turbo'))
+    expect(turboOption.classes()).not.toContain('disabled')
+  })
+
+  it('no toast or alert components are rendered in the component', () => {
+    // Check that there are no toast, alert, or banner elements
+    expect(wrapper.find('[data-testid="toast"]').exists()).toBe(false)
+    expect(wrapper.find('.alert').exists()).toBe(false)
+    expect(wrapper.find('.banner').exists()).toBe(false)
+    expect(wrapper.find('.toast').exists()).toBe(false)
+    
+    // Check that the component doesn't contain any explanatory text about model changes
+    const html = wrapper.html()
+    expect(html).not.toContain('auto-selected')
+    expect(html).not.toContain('forced')
+    expect(html).not.toContain('Arabic requires')
+  })
 })

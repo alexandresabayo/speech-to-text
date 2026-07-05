@@ -1,14 +1,11 @@
 <script setup>
 import { ref, inject, computed } from 'vue'
+import { COLOR_PALETTE } from '../utils/SpeakerRegistry'
 
 const props = defineProps({
   speakerId: {
     type: String,
     required: true
-  },
-  isFirstOccurrence: {
-    type: Boolean,
-    default: false
   }
 })
 
@@ -16,7 +13,7 @@ const props = defineProps({
 const speakerRegistry = inject('speakerRegistry', null)
 
 const speakerColor = computed(() => {
-  return speakerRegistry?.value?.getColor(props.speakerId) ?? '#E3746C'
+  return speakerRegistry?.value?.getColor(props.speakerId) ?? COLOR_PALETTE[0]
 })
 
 const isEditing = ref(false)
@@ -55,6 +52,8 @@ function cancelEdit() {
   escapePressed.value = false
 }
 
+// blur fires right after Escape's keydown handler; escapePressed suppresses
+// the resulting save so Escape discards the edit instead of committing it.
 function handleBlur() {
   if (!escapePressed.value) {
     saveEdit()

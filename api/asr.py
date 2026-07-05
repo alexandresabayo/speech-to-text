@@ -102,6 +102,9 @@ def _get_speaker_for_timestamp(
         if start <= timestamp < end:
             return speaker
 
+    # ASR word timestamps can fall in small gaps between diarization turns
+    # (different VAD boundaries); attribute to the nearest turn instead of
+    # defaulting everyone in a gap to SPEAKER_00.
     closest_speaker = "SPEAKER_00"
     closest_dist = float('inf')
     for start, end, speaker in diarization_segments:
@@ -119,6 +122,10 @@ def transcribe_with_diarization(
     pipeline: Any = None
 ) -> "Transcript":
     """Transcribe audio file with diarization and return Transcript domain model.
+
+    Note: This is a standalone entry point for combined diarization+ASR.
+    The live request path (api/pipeline.py) calls diarize() and asr_only()
+    separately rather than this combined function.
 
     Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
     created fresh if not provided, unloaded when done.

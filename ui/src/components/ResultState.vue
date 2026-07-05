@@ -35,6 +35,8 @@ const paragraphData = computed(() => {
       .split('\n')
       .filter(line => line.trim())
       .map(line => {
+        // Parses backend pre-rendered paragraph lines, e.g. "[12.34] SPEAKER_00: hello"
+        // — format defined by Paragraph.render_for_display() in api/models.py.
         const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
         if (match) {
           return { speaker: match[2], text: match[3], timestamp: parseFloat(match[1]) }
@@ -63,13 +65,7 @@ const paragraphData = computed(() => {
   return []
 })
 
-function isFirstOccurrence(speakerId, index) {
-  if (index === 0) return true
-  for (let i = 0; i < index; i++) {
-    if (paragraphData.value[i]?.speaker === speakerId) return false
-  }
-  return true
-}
+
 </script>
 
 <template>
@@ -95,10 +91,7 @@ function isFirstOccurrence(speakerId, index) {
 
         <div class="content-cell">
           <div class="speaker-wrapper">
-            <SpeakerLabel
-              :speakerId="para.speaker"
-              :isFirstOccurrence="isFirstOccurrence(para.speaker, index)"
-            />
+            <SpeakerLabel :speakerId="para.speaker" />
           </div>
           <span class="paragraph-text" data-testid="paragraph-text">{{ para.text }}</span>
         </div>

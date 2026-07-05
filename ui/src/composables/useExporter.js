@@ -1,36 +1,11 @@
 /**
  * useExporter — composable for transcript export logic.
  *
- * Extracts JSON, SRT, and TXT format encoding plus filename derivation from
- * Topbar.vue.
- *
- * Candidate-5 fixes applied in this revision:
- *
- * 1. Duration unit divergence (silent bug):
- *    The old frontend rendered "X.X min" while text_exporter.py renders
- *    "X.X seconds".  Both now render seconds so TXT output is identical
- *    from either path.
- *
- *    Old:  `Duration     : ${(meta.duration / 60).toFixed(1)} min`
- *    New:  `Duration     : ${meta.duration.toFixed(1)} seconds`
- *
- * 2. SRT timestamp rollover (edge-case correctness):
- *    The Python SrtExporter handles millisecond overflow (e.g. 999.9995 s
- *    rounds ms to 1000, which must carry into seconds).  The JS version
- *    did not.  Both now use the same carry-propagation logic.
+ * TXT and SRT output must match api/text_exporter.py and api/srt_exporter.py
+ * exactly (duration units, SRT millisecond rollover) — see inline notes.
  *
  * All inputs are Vue refs (or computed refs) for reactivity without
- * re-initialisation:
- *
- *   const { exportContent, filename } = useExporter({
- *     transcript:            computed(() => props.transcript),
- *     speakerRegistry,       // injected ref — replaces speakerDisplayMapping
- *     metadata:              computed(() => props.metadata),
- *     paragraphs:            computed(() => props.paragraphs),
- *   })
- *
- * Tests can import the composable directly with plain ref() wrappers —
- * no component mounting required.
+ * re-initialisation.
  */
 
 const _SEPARATOR = '='.repeat(70)
@@ -87,6 +62,8 @@ export function useExporter({ transcript, speakerRegistry, metadata, paragraphs 
   }
 
   function _exportJson() {
+    // Raw speaker IDs only, no display-name substitution — must match
+    // api/json_exporter.py's canonical JSON contract (ADR-0003).
     const segments = transcript?.value?.segments ?? []
     return JSON.stringify(segments, null, 2)
   }
@@ -111,7 +88,6 @@ export function useExporter({ transcript, speakerRegistry, metadata, paragraphs 
       : 'N/A'
 
     // Duration in seconds — matches text_exporter.py exactly.
-    // (Previously this used (duration / 60).toFixed(1) + " min", which diverged.)
     const durationStr = meta.duration != null
       ? meta.duration.toFixed(1) + ' seconds'
       : '0.0 seconds'
@@ -168,6 +144,8 @@ export function useExporter({ transcript, speakerRegistry, metadata, paragraphs 
     const original = meta.filename ?? 'transcript'
     const base     = original.replace(/\.[^.]+$/, '')
     const ts       = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    // Skip the placeholder defaults used when metadata.filename is missing,
+    // so we don't save a file literally named "transcript.txt" or "unknown.txt".
     const name     = (base && base !== 'transcript' && base !== 'unknown') ? base : `transcript-${ts}`
     const ext      = { JSON: 'json', SRT: 'srt', TXT: 'txt' }[format] ?? 'txt'
     return `${name}.${ext}`

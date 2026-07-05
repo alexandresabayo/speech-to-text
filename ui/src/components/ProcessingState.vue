@@ -11,7 +11,6 @@ const props = defineProps({
   settings: { type: Object, default: () => ({}) }
 })
 
-// Generate random heights for waveform bars (8-32px)
 function getRandomHeight() {
   return Math.floor(Math.random() * 25) + 8
 }
@@ -47,12 +46,10 @@ onUnmounted(() => {
   if (verbInterval) clearInterval(verbInterval)
 })
 
-// Generate 20 random heights
 const waveformHeights = computed(() => {
   return Array.from({ length: 20 }, () => getRandomHeight())
 })
 
-// Calculate progress percentage
 const progressPercentage = computed(() => {
   if (props.currentChunk === null || props.totalChunks === null || props.totalChunks === 0) {
     return 0
@@ -60,7 +57,6 @@ const progressPercentage = computed(() => {
   return Math.min(100, Math.max(0, Math.round((props.currentChunk + 1) / props.totalChunks * 100)))
 })
 
-// Format time display
 function formatTime(seconds) {
   if (seconds === null) return ''
   const mins = Math.floor(seconds / 60)
@@ -68,7 +64,6 @@ function formatTime(seconds) {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-// Format chunk display
 const chunkDisplay = computed(() => {
   if (props.currentChunk === null || props.totalChunks === null) return null
   const displayCurrent = props.currentChunk + 1
@@ -85,7 +80,6 @@ function formatModelName(model) {
   ).join(' ')
 }
 
-// Format language name for display (capitalize first letter)
 function formatLanguage(lang) {
   if (!lang) return 'N/A'
   return lang.charAt(0).toUpperCase() + lang.slice(1).toLowerCase()
@@ -113,7 +107,7 @@ function formatLanguage(lang) {
           {{ currentStepLabel }}
         </div>
       </div>
-      <div v-if="!chunkDisplay && (currentStepLabel === 'Speaker detection' || currentStepLabel === 'Transcribing')" class="status-row">
+      <div v-if="!chunkDisplay && (currentStepLabel === 'Speaker detection' || currentStepLabel === 'Automatic Speech Recognition')" class="status-row">
         <span data-testid="step-subtitle" class="step-subtitle">{{ currentVerb }}...</span>
       </div>
       <div v-if="chunkDisplay" class="status-row">

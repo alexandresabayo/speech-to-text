@@ -107,7 +107,7 @@ function updatePageTitle() {
     const fmt = (s) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`
     parts.push(`chunk ${currentChunk.value + 1}/${totalChunks.value} · ${fmt(chunkElapsed.value)} / ${fmt(chunkDuration.value)}`)
   }
-  if (parts.length) document.title = `Transcribing: ${parts.join(' · ')}`
+  if (parts.length) document.title = `Automatic Speech Recognition: ${parts.join(' · ')}`
 }
 
 function handleRetry() {
