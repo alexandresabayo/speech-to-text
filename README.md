@@ -15,7 +15,6 @@ Upload audio and get accurate transcripts with speaker labels. Powered by Whispe
 * **Node.js & npm** ([https://nodejs.org/](https://nodejs.org/)) to install dependencies and run the frontend.
 * **`HF_TOKEN`** in `.env` ([get a token](https://huggingface.co/settings/tokens)) for downloading and using the required Hugging Face models.
 
-
 ## Quickstart
 
 ```sh
