@@ -1,0 +1,30 @@
+# Speech-to-Text
+
+Upload audio and get accurate transcripts with speaker labels. Powered by Whisper for speech recognition and PyAnnote for speaker diarization.
+
+## Features
+
+* Upload WAV, FLAC, OGG, MP3, or M4A files with live progress updates over SSE
+* Speaker diarization with configurable speaker count
+* Choose between Whisper Large V2, Large V3, or Turbo
+* Export transcripts as JSON, SRT, or plain text
+
+## Requirements
+
+* **Conda** ([Miniforge3](https://github.com/conda-forge/miniforge)) to create and manage the Python environment.
+* **Node.js & npm** ([https://nodejs.org/](https://nodejs.org/)) to install dependencies and run the frontend.
+* **`HF_TOKEN`** in `.env` ([get a token](https://huggingface.co/settings/tokens)) for downloading and using the required Hugging Face models.
+
+
+## Quickstart
+
+```sh
+make install   # Create the Conda environment and install backend/frontend dependencies
+make dev       # Start the backend (:8000) and frontend (:5173)
+```
+
+Run the test suite:
+
+```sh
+make test
+```
