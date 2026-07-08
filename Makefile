@@ -1,0 +1,29 @@
+SHELL := /bin/bash
+CONDA := source $$(conda info --base)/etc/profile.d/conda.sh
+
+-include .env
+export
+BACKEND_PORT ?= 8000
+FRONTEND_PORT ?= 5173
+
+.PHONY: install dev-backend dev-frontend dev test clean
+
+install:
+	$(CONDA) && conda create -n stt python=3.12 -y
+	$(CONDA) && conda activate stt && cd api && pip install -r requirements.txt
+	cd ui && npm install
+
+dev-backend:
+	$(CONDA) && conda activate stt && uvicorn api.main:app --reload --port $(BACKEND_PORT)
+
+dev-frontend:
+	cd ui && npm run dev -- --port $(FRONTEND_PORT)
+
+dev:
+	@$(MAKE) -j2 dev-backend dev-frontend
+
+test:
+	$(CONDA) && conda activate stt && pytest api/tests
+
+clean:
+	find . -name __pycache__ -o -name .pytest_cache | xargs rm -rf
