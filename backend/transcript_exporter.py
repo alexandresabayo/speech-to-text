@@ -6,10 +6,10 @@ so the dispatch decision is visible at the call site and sub-exporters are
 not handed a field they never read.
 """
 
-from api.json_exporter import JsonExporter
-from api.models import ExportRequest
-from api.srt_exporter import SrtExporter
-from api.text_exporter import TextExporter
+from backend.json_exporter import JsonExporter
+from backend.models import ExportRequest
+from backend.srt_exporter import SrtExporter
+from backend.text_exporter import TextExporter
 
 
 class TranscriptExporter:

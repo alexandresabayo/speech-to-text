@@ -14,9 +14,9 @@ def test_transcribe_with_mock_pipeline():
     when transcribe_with_diarization is called, then it returns a Transcript with
     segments containing the transcribed text and speaker labels.
     """
-    from api.asr import transcribe_with_diarization
-    from api.models import Transcript, JobConfiguration
-    from api.gpu_pipeline import managed_asr_pipeline
+    from backend.asr import transcribe_with_diarization
+    from backend.models import Transcript, JobConfiguration
+    from backend.gpu_pipeline import managed_asr_pipeline
     
     # Create a mock pipeline that returns expected output
     mock_pipeline = MagicMock()
@@ -53,9 +53,9 @@ def test_transcribe_uses_default_pipeline_when_none_provided():
     Contract: Given pipeline=None and a valid audio file, when transcribe_with_diarization
     is called, then a pipeline is built and used (via managed_asr_pipeline).
     """
-    from api.asr import transcribe_with_diarization, build_pipeline
-    from api.models import Transcript, JobConfiguration
-    from api.gpu_pipeline import managed_asr_pipeline
+    from backend.asr import transcribe_with_diarization, build_pipeline
+    from backend.models import Transcript, JobConfiguration
+    from backend.gpu_pipeline import managed_asr_pipeline
     
     # Mock build_pipeline to return a mock, and mock audio loading
     mock_pipeline = MagicMock()
@@ -86,9 +86,9 @@ def test_asr_only_with_mock_pipeline():
     Contract: Given audio data and a mock pipeline, asr_only returns a Transcript
     with segments from the ASR output.
     """
-    from api.asr import asr_only
-    from api.models import Transcript, JobConfiguration
-    from api.gpu_pipeline import managed_asr_pipeline
+    from backend.asr import asr_only
+    from backend.models import Transcript, JobConfiguration
+    from backend.gpu_pipeline import managed_asr_pipeline
     
     mock_pipeline = MagicMock()
     mock_pipeline.return_value = {
@@ -117,8 +117,8 @@ def test_integration_transcribe_real_audio_on_gpu():
     Requires GPU to be available. Run with: pytest -m integration
     """
     import torch
-    from api.asr import transcribe_with_diarization
-    from api.models import Transcript, JobConfiguration
+    from backend.asr import transcribe_with_diarization
+    from backend.models import Transcript, JobConfiguration
     
     # Ensure GPU is available
     assert torch.cuda.is_available(), "GPU must be available for integration test"

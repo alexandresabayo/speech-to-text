@@ -3,7 +3,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
-from api.metadata_collector import MetadataCollector
+from backend.metadata_collector import MetadataCollector
 
 
 class TestMetadataCollector:

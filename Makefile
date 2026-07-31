@@ -10,20 +10,20 @@ FRONTEND_PORT ?= 5173
 
 install:
 	$(CONDA) && conda create -n stt python=3.12 -y
-	$(CONDA) && conda activate stt && cd api && pip install -r requirements.txt
-	cd ui && npm install
+	$(CONDA) && conda activate stt && cd backend && pip install -r requirements.txt
+	cd frontend && npm install
 
 dev-backend:
-	$(CONDA) && conda activate stt && uvicorn api.main:app --reload --port $(BACKEND_PORT)
+	$(CONDA) && conda activate stt && uvicorn backend.main:app --reload --port $(BACKEND_PORT)
 
 dev-frontend:
-	cd ui && npm run dev -- --port $(FRONTEND_PORT)
+	cd frontend && npm run dev -- --port $(FRONTEND_PORT)
 
 dev:
 	@$(MAKE) -j2 dev-backend dev-frontend
 
 test:
-	$(CONDA) && conda activate stt && pytest api/tests
+	$(CONDA) && conda activate stt && pytest backend/tests
 
 clean:
 	find . -name __pycache__ -o -name .pytest_cache | xargs rm -rf

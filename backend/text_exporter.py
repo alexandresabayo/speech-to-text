@@ -13,7 +13,7 @@ an ExportRequest and renders paragraphs internally, consistent with the
 other sub-exporters.
 """
 
-from api.models import ExportRequest
+from backend.models import ExportRequest
 
 _SEPARATOR = "=" * 70
 

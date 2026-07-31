@@ -7,7 +7,7 @@ can run in milliseconds without touching GPU or model infrastructure.
 No ML dependencies. Safe to import from display code, export code, or tests.
 """
 
-from api.models import Paragraph, Segment
+from backend.models import Paragraph, Segment
 
 
 # Rule thresholds (seconds)

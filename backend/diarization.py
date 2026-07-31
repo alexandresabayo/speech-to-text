@@ -5,7 +5,7 @@ speaker segments in audio files.
 
 Per ADR-0010: Pipeline is created fresh for each diarization and explicitly
 unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
-encapsulated in api.gpu_pipeline.managed_diarization_pipeline — this module no
+encapsulated in backend.gpu_pipeline.managed_diarization_pipeline — this module no
 longer contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache()
 calls.
 """
@@ -16,7 +16,7 @@ from typing import Any
 
 import torch
 
-from api.audio_io import load_audio
+from backend.audio_io import load_audio
 
 DIARIZATION_MODEL_ID = "pyannote/speaker-diarization-3.1"
 
@@ -96,7 +96,7 @@ def diarize(
     Returns:
         Transcript with segments attributed to different speakers (text fields empty).
     """
-    from api.gpu_pipeline import managed_diarization_pipeline
+    from backend.gpu_pipeline import managed_diarization_pipeline
 
     audio_array, sr = load_audio(audio_path)
     # pyannote 4.0+ expects (channel, time) float32 tensor
@@ -114,7 +114,7 @@ def diarize(
 
     segments_list = _extract_diarization_segments(diarization_output)
 
-    from api.models import Segment, Transcript
+    from backend.models import Segment, Transcript
     return Transcript(segments=[
         Segment(start=start, end=end, text="", speaker=speaker_label)
         for start, end, speaker_label in segments_list

@@ -5,7 +5,7 @@ Models are loaded from local cache directory.
 
 Per ADR-0010: Pipeline is created fresh for each transcription and explicitly
 unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
-encapsulated in api.gpu_pipeline.managed_asr_pipeline — this module no longer
+encapsulated in backend.gpu_pipeline.managed_asr_pipeline — this module no longer
 contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache() calls.
 """
 
@@ -17,10 +17,10 @@ import numpy as np
 import torch
 
 # Audio I/O
-from api.audio_io import load_audio
+from backend.audio_io import load_audio
 
 # Paragraph assembly
-from api.paragraph_assembler import assemble_paragraphs  # noqa: F401
+from backend.paragraph_assembler import assemble_paragraphs  # noqa: F401
 
 
 class ChunkProcessingError(RuntimeError):
@@ -130,8 +130,8 @@ def transcribe_with_diarization(
     Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
     created fresh if not provided, unloaded when done.
     """
-    from api.models import JobConfiguration, Segment, Transcript
-    from api.gpu_pipeline import managed_asr_pipeline
+    from backend.models import JobConfiguration, Segment, Transcript
+    from backend.gpu_pipeline import managed_asr_pipeline
 
     if config is None:
         config = JobConfiguration(asr_model=ASR_MODEL_ID, language="english", num_speakers=1)
@@ -139,7 +139,7 @@ def transcribe_with_diarization(
     diarization_segments = []
     if config.num_speakers > 1:
         try:
-            from api.diarization import diarize
+            from backend.diarization import diarize
             diarization_result = diarize(audio_path, num_speakers=config.num_speakers)
             diarization_segments = [
                 (seg.start, seg.end, seg.speaker)
@@ -211,8 +211,8 @@ def asr_only(
     created fresh if not provided, unloaded when done.  ChunkProcessingError
     is raised (and GPU memory is still freed) on per-chunk failures.
     """
-    from api.models import JobConfiguration, Segment, Transcript
-    from api.gpu_pipeline import managed_asr_pipeline
+    from backend.models import JobConfiguration, Segment, Transcript
+    from backend.gpu_pipeline import managed_asr_pipeline
     from math import ceil
 
     if config is None:

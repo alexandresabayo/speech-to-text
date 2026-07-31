@@ -5,7 +5,7 @@ import numpy as np
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from api.models import Segment, Transcript
+from backend.models import Segment, Transcript
 
 
 class MockTurn:
@@ -30,7 +30,7 @@ class TestASRDiarizationIntegration:
 
     def test_transcribe_with_diarization_integrates_speaker_labels(self):
         """transcribe_with_diarization() should integrate diarization to assign speaker labels."""
-        from api.asr import transcribe_with_diarization
+        from backend.asr import transcribe_with_diarization
         
         # Mock diarization to return speaker segments
         mock_annotation = MockAnnotation([
@@ -57,13 +57,13 @@ class TestASRDiarizationIntegration:
              patch("soundfile.read", return_value=(np.zeros(480000, dtype=np.float32), 16000)), \
              patch("api.diarization.diarize") as mock_diarize:
             # Mock diarize to return a Transcript directly
-            from api.models import Segment, Transcript
+            from backend.models import Segment, Transcript
             mock_diarize.return_value = Transcript(segments=[
                 Segment(start=0.0, end=15.0, text="", speaker="SPEAKER_00"),
                 Segment(start=15.0, end=30.0, text="", speaker="SPEAKER_01"),
             ])
         
-            from api.models import JobConfiguration
+            from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=2)
             result = transcribe_with_diarization(audio_path, config=config)
         
@@ -80,7 +80,7 @@ class TestASRDiarizationIntegration:
 
     def test_transcribe_without_diarization_uses_single_speaker(self):
         """When diarization fails, should fall back to single speaker."""
-        from api.asr import transcribe_with_diarization
+        from backend.asr import transcribe_with_diarization
         
         # Mock ASR pipeline
         mock_asr_result_dict = {
@@ -96,7 +96,7 @@ class TestASRDiarizationIntegration:
              patch("soundfile.read", return_value=(np.zeros(80000, dtype=np.float32), 16000)), \
              patch("api.diarization.diarize", side_effect=RuntimeError("GPU not available")):
             
-            from api.models import JobConfiguration
+            from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=2)
             result = transcribe_with_diarization(audio_path, config=config)
         
@@ -107,7 +107,7 @@ class TestASRDiarizationIntegration:
 
     def test_speaker_assignment_by_timestamp(self):
         """ASR chunks should be assigned to speakers based on their timestamps."""
-        from api.asr import transcribe_with_diarization
+        from backend.asr import transcribe_with_diarization
         
         # Mock ASR pipeline
         mock_asr_result_dict = {
@@ -123,13 +123,13 @@ class TestASRDiarizationIntegration:
         with patch("api.asr.build_pipeline", return_value=mock_asr_pipeline), \
              patch("soundfile.read", return_value=(np.zeros(320000, dtype=np.float32), 16000)), \
              patch("api.diarization.diarize") as mock_diarize:
-            from api.models import Segment, Transcript
+            from backend.models import Segment, Transcript
             mock_diarize.return_value = Transcript(segments=[
                 Segment(start=0.0, end=10.0, text="", speaker="SPEAKER_00"),
                 Segment(start=10.0, end=20.0, text="", speaker="SPEAKER_01"),
             ])
         
-            from api.models import JobConfiguration
+            from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=2)
             result = transcribe_with_diarization(audio_path, config=config)
         
@@ -138,7 +138,7 @@ class TestASRDiarizationIntegration:
 
     def test_single_speaker_skips_diarization(self):
         """When num_speakers=1, should skip diarization entirely."""
-        from api.asr import transcribe_with_diarization
+        from backend.asr import transcribe_with_diarization
         
         # Mock ASR pipeline
         mock_asr_result_dict = {
@@ -154,7 +154,7 @@ class TestASRDiarizationIntegration:
              patch("soundfile.read", return_value=(np.zeros(80000, dtype=np.float32), 16000)), \
              patch("api.diarization.diarize") as mock_diarize:
             
-            from api.models import JobConfiguration
+            from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=1)
             result = transcribe_with_diarization(audio_path, config=config)
             

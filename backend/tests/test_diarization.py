@@ -4,7 +4,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
-from api.models import Segment, Transcript
+from backend.models import Segment, Transcript
 
 
 class MockTurn:
@@ -29,7 +29,7 @@ class TestDiarization:
 
     def test_diarize_returns_transcript_with_segments(self):
         """Diarization should return a Transcript with segments and speaker labels."""
-        from api.diarization import diarize
+        from backend.diarization import diarize
         
         # Create mock pipeline and diarization output
         mock_annotation = MockAnnotation([
@@ -56,7 +56,7 @@ class TestDiarization:
 
     def test_diarize_multiple_speakers(self):
         """Diarization should detect multiple speakers in audio."""
-        from api.diarization import diarize
+        from backend.diarization import diarize
         
         mock_annotation = MockAnnotation([
             (MockTurn(0.0, 2.0), None, "SPEAKER_00"),
@@ -83,7 +83,7 @@ class TestDiarization:
 
     def test_diarize_single_speaker(self):
         """Diarization should work with single speaker audio."""
-        from api.diarization import diarize
+        from backend.diarization import diarize
         
         mock_annotation = MockAnnotation([
             (MockTurn(0.0, 3.0), None, "SPEAKER_00"),
@@ -104,7 +104,7 @@ class TestDiarization:
 
     def test_diarize_uses_provided_pipeline(self):
         """Diarization should use provided pipeline instead of creating new one."""
-        from api.diarization import diarize
+        from backend.diarization import diarize
         
         mock_annotation = MockAnnotation([
             (MockTurn(0.0, 2.0), None, "SPEAKER_00"),
@@ -126,7 +126,7 @@ class TestDiarization:
 
     def test_diarize_cleans_up_pipeline_when_created(self):
         """Diarization should clean up pipeline when it created it."""
-        from api.diarization import diarize
+        from backend.diarization import diarize
         import gc
         import torch
         
@@ -154,7 +154,7 @@ class TestDiarization:
 
     def test_build_pipeline_requires_gpu(self):
         """build_diarization_pipeline should require GPU."""
-        from api.diarization import build_diarization_pipeline
+        from backend.diarization import build_diarization_pipeline
         
         # Need to mock both pyannote import and GPU check
         # First mock pyannote so it doesn't fail on import

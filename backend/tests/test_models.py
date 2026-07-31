@@ -3,7 +3,7 @@
 import pytest
 from pathlib import Path
 
-from api.models import (
+from backend.models import (
     Job,
     JobConfiguration,
     JobId,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from api.models import ExportRequest, Segment, Transcript
-from api.transcript_exporter import TranscriptExporter
+from backend.models import ExportRequest, Segment, Transcript
+from backend.transcript_exporter import TranscriptExporter
 
 
 class TestTranscriptExporter:

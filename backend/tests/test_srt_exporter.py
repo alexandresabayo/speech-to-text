@@ -1,7 +1,7 @@
 """Tests for SrtExporter module."""
 
-from api.models import ExportRequest, Segment, Transcript
-from api.srt_exporter import SrtExporter
+from backend.models import ExportRequest, Segment, Transcript
+from backend.srt_exporter import SrtExporter
 
 
 class TestSrtExporter:

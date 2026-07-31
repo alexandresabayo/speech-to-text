@@ -1,4 +1,4 @@
-"""FastAPI application for transcription API."""
+"""FastAPI application for transcription backend."""
 
 import sys
 import os
@@ -34,8 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from api.models import JobConfiguration, Paragraph, Transcript
-from api.pipeline import PipelineJob, ProgressReporter, TranscriptionPipeline
+from backend.models import JobConfiguration, Paragraph, Transcript
+from backend.pipeline import PipelineJob, ProgressReporter, TranscriptionPipeline
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -168,7 +168,7 @@ def health(full: bool = False):
             return {"status": "error", "detail": "GPU/CUDA not available"}, 500
 
         if full:
-            from api.asr import build_pipeline
+            from backend.asr import build_pipeline
             build_pipeline()
 
         return {"status": "ok"}

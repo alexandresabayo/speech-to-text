@@ -24,7 +24,7 @@ from typing import Protocol
 
 import torch
 
-from api.models import JobConfiguration, Paragraph, Transcript
+from backend.models import JobConfiguration, Paragraph, Transcript
 
 
 # ── Input contract ────────────────────────────────────────────────────────────
@@ -132,11 +132,11 @@ class TranscriptionPipeline:
 
         Metadata is assembled by MetadataCollector — no inline GPU probing here.
         """
-        from api.audio_io import audio_duration as get_duration
-        from api.asr import ChunkProcessingError, asr_only
-        from api.diarization import diarize
-        from api.metadata_collector import MetadataCollector
-        from api.paragraph_assembler import assemble_paragraphs
+        from backend.audio_io import audio_duration as get_duration
+        from backend.asr import ChunkProcessingError, asr_only
+        from backend.diarization import diarize
+        from backend.metadata_collector import MetadataCollector
+        from backend.paragraph_assembler import assemble_paragraphs
 
         labels = _step_labels(job.config.num_speakers)
         processing_start: float | None = None

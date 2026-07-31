@@ -11,7 +11,7 @@ from unittest.mock import patch, MagicMock
 
 def test_upload_sse_returns_event_stream():
     """POST /api/upload returns SSE event stream."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -29,7 +29,7 @@ def test_upload_sse_returns_event_stream():
 
 def test_upload_rejects_non_audio_file():
     """POST /api/upload rejects non-audio files with 400."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -43,7 +43,7 @@ def test_upload_rejects_non_audio_file():
 
 def test_upload_rejects_empty_file():
     """POST /api/upload rejects empty file with error status."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -59,7 +59,7 @@ def test_upload_rejects_empty_file():
 
 def test_upload_sse_returns_event_stream_content_type():
     """POST /api/upload with Accept: text/event-stream returns Content-Type: text/event-stream."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -77,7 +77,7 @@ def test_upload_sse_returns_event_stream_content_type():
 
 def test_upload_sse_validation_error_returns_400():
     """POST /api/upload with Accept: text/event-stream and invalid file returns HTTP 400, not SSE."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -96,7 +96,7 @@ def test_upload_sse_validation_error_returns_400():
 
 def test_upload_sse_empty_file_returns_400():
     """POST /api/upload with Accept: text/event-stream and empty file returns HTTP 400."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     

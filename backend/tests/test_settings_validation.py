@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 def test_upload_rejects_unknown_model():
     """POST /api/upload rejects unknown model with HTTP 400 and 'Unknown model' message."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -22,7 +22,7 @@ def test_upload_rejects_unknown_model():
 
 def test_upload_rejects_num_speakers_less_than_1():
     """POST /api/upload rejects num_speakers < 1 with HTTP 400 and range message."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -39,7 +39,7 @@ def test_upload_rejects_num_speakers_less_than_1():
 
 def test_upload_rejects_num_speakers_greater_than_10():
     """POST /api/upload rejects num_speakers > 10 with HTTP 400 and range message."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     
@@ -56,7 +56,7 @@ def test_upload_rejects_num_speakers_greater_than_10():
 
 def test_upload_accepts_valid_settings():
     """POST /api/upload accepts valid model and num_speakers without validation errors."""
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     

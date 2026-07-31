@@ -1,7 +1,7 @@
 """Pipeline tests for transcription - Testing TranscriptionPipeline directly.
 
 These tests verify pipeline behavior without mocking internal functions.
-Mock only at module boundaries: api.audio_io, api.diarization, api.asr, api.paragraph_assembler
+Mock only at module boundaries: backend.audio_io, backend.diarization, backend.asr, backend.paragraph_assembler
 
 This file was split from test_upload.py to separate HTTP endpoint tests from
 pipeline unit tests, enabling better decoupling (Issue #016, #017).
@@ -12,8 +12,8 @@ import numpy as np
 from pathlib import Path
 from unittest.mock import patch
 
-from api.pipeline import TranscriptionPipeline, PipelineJob, RecordingProgressReporter
-from api.models import JobConfiguration, Transcript, Segment
+from backend.pipeline import TranscriptionPipeline, PipelineJob, RecordingProgressReporter
+from backend.models import JobConfiguration, Transcript, Segment
 
 
 # =============================================================================
@@ -238,7 +238,7 @@ def test_pipeline_emits_chunk_events():
 
 def test_pipeline_chunk_failure_emits_error_with_partial():
     """TranscriptionPipeline emits error with partial_transcript on chunk failure."""
-    from api.asr import ChunkProcessingError
+    from backend.asr import ChunkProcessingError
     
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
         tmp_path = tmp.name

@@ -53,7 +53,7 @@ def managed_asr_pipeline(model_id: str, existing: Optional[Any] = None):
         yield existing
         return
 
-    from api.asr import build_pipeline  # local import avoids circular dep
+    from backend.asr import build_pipeline  # local import avoids circular dep
     pipeline = build_pipeline(model_id)
     try:
         yield pipeline
@@ -82,7 +82,7 @@ def managed_diarization_pipeline(existing: Optional[Any] = None):
         yield existing
         return
 
-    from api.diarization import build_diarization_pipeline  # local import avoids circular dep
+    from backend.diarization import build_diarization_pipeline  # local import avoids circular dep
     pipeline = build_diarization_pipeline()
     try:
         yield pipeline

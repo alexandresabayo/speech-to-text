@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from api.json_exporter import JsonExporter
-from api.models import ExportRequest, Segment, Transcript
+from backend.json_exporter import JsonExporter
+from backend.models import ExportRequest, Segment, Transcript
 
 
 class TestJsonExporter:

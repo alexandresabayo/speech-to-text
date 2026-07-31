@@ -1,7 +1,7 @@
 """Tests for paragraph output formatting."""
 
 import pytest
-from api.models import Paragraph, Segment, Transcript
+from backend.models import Paragraph, Segment, Transcript
 
 
 def test_render_for_display_includes_timestamps():

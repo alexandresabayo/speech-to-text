@@ -10,7 +10,7 @@ def test_health_endpoint_returns_ok():
     
     Requires GPU to be available. Run with: pytest -m integration
     """
-    from api.main import app
+    from backend.main import app
     
     client = TestClient(app)
     response = client.get("/api/health")

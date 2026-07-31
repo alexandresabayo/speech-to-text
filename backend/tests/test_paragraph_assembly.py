@@ -1,8 +1,8 @@
 """Tests for paragraph assembly functionality."""
 
 import pytest
-from api.models import Segment, Paragraph
-from api.asr import assemble_paragraphs
+from backend.models import Segment, Paragraph
+from backend.asr import assemble_paragraphs
 
 
 def test_same_speaker_segments_merge():

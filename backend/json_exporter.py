@@ -6,7 +6,7 @@ No metadata wrapper, no display names, no paragraphs.
 
 import json
 
-from api.models import ExportRequest
+from backend.models import ExportRequest
 
 
 class JsonExporter:

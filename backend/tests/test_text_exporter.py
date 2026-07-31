@@ -1,7 +1,7 @@
 """Tests for TextExporter module."""
 
-from api.models import ExportRequest, Segment, Transcript
-from api.text_exporter import TextExporter
+from backend.models import ExportRequest, Segment, Transcript
+from backend.text_exporter import TextExporter
 
 
 class TestTextExporter:

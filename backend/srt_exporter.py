@@ -9,7 +9,7 @@ Each Segment becomes an SRT entry with:
 Speaker labels use display names from the ExportRequest, not raw IDs.
 """
 
-from api.models import ExportRequest, Segment
+from backend.models import ExportRequest, Segment
 
 
 def _format_timestamp(seconds: float) -> str:
