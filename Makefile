@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 CONDA := source $$(conda info --base)/etc/profile.d/conda.sh
 
--include .env
+-include backend/.env
 export
 BACKEND_PORT ?= 8000
 FRONTEND_PORT ?= 5173

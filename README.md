@@ -17,7 +17,7 @@ Upload audio and get accurate transcripts with speaker labels. Powered by Whispe
 
 * **conda** ([download Miniforge3](https://github.com/conda-forge/miniforge)) to create and manage the Python environment.
 * **npm** ([download Node.js](https://nodejs.org/en/download)) to install dependencies and run the frontend.
-* **`HF_TOKEN`** in `.env` ([get a token](https://huggingface.co/settings/tokens)) for downloading and using the required Hugging Face models.
+* **`HF_TOKEN`** in `backend/.env` ([get a token](https://huggingface.co/settings/tokens)) for downloading and using the required Hugging Face models.
 * **A configured GPU** is required for Whisper/PyAnnote inference.
 
 ### Quickstart

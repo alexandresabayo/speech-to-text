@@ -10,7 +10,6 @@ longer contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache()
 calls.
 """
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +22,8 @@ from backend.model_registry import DIARIZATION_MODEL_ID
 def build_diarization_pipeline() -> Any:
     """Create and return a fresh diarization pipeline.
 
-    Loads pyannote model from local cache directory (HF_HOME or data/models/hub).
+    Loads the pyannote model from huggingface_hub's default local cache
+    (respects HF_HOME if set on the machine, otherwise ~/.cache/huggingface).
     Requires GPU — raises RuntimeError if CUDA is not available.
 
     Per ADR-0010, pipeline is NOT cached.  Use managed_diarization_pipeline() to
@@ -49,12 +49,7 @@ def build_diarization_pipeline() -> Any:
             "CPU fallback is not supported. Please ensure CUDA is available."
         )
 
-    cache_dir = os.environ.get("HF_HOME") or "data/models/hub"
-
-    pipeline = Pipeline.from_pretrained(
-        DIARIZATION_MODEL_ID,
-        cache_dir=cache_dir,
-    )
+    pipeline = Pipeline.from_pretrained(DIARIZATION_MODEL_ID)
     # pyannote 4.0+ loads on CPU by default
     pipeline = pipeline.to(torch.device("cuda"))
     return pipeline

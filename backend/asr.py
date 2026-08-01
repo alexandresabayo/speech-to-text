@@ -59,7 +59,8 @@ AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 def build_pipeline(model_id: str = ASR_MODEL_ID) -> Any:
     """Create and return a fresh ASR pipeline for the given model.
 
-    Loads model from local cache directory (HF_HOME or data/models/hub).
+    Loads the model from huggingface_hub's default local cache (respects
+    HF_HOME if set on the machine, otherwise ~/.cache/huggingface).
     Requires GPU — raises RuntimeError if CUDA is not available.
 
     Per ADR-0010, pipeline is NOT cached.  Use managed_asr_pipeline() to
@@ -82,14 +83,12 @@ def build_pipeline(model_id: str = ASR_MODEL_ID) -> Any:
             "CPU fallback is not supported. Please ensure CUDA is available."
         )
 
-    cache_dir = os.environ.get("HF_HOME") or "data/models/hub"
-
     return pipeline(
         "automatic-speech-recognition",
         model=model_id,
         torch_dtype="float16",
         device=0,
-        model_kwargs={"cache_dir": cache_dir, "attn_implementation": "sdpa"},
+        model_kwargs={"attn_implementation": "sdpa"},
     )
 
 
