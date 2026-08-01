@@ -1,7 +1,6 @@
 ## Speech-to-Text
 
 > **Status:** Runs on the machine it was built on and may not run smoothly on yours yet ; actively working on that.  
-> On first run for instance, models are downloaded silently in the background, so the app may look stuck when it's actually just fetching them.
 
 <br>
 Upload audio and get accurate transcripts with speaker labels. Powered by Whisper for speech recognition and PyAnnote for speaker diarization.
@@ -24,6 +23,7 @@ Upload audio and get accurate transcripts with speaker labels. Powered by Whispe
 
 ```sh
 make install   # Create the Conda environment and install backend/frontend dependencies
+make models    # Fetch Whisper + pyannote model weights (needs HF_TOKEN in backend/.env)
 make dev       # Start the backend (:8000) and frontend (:5173)
 ```
 

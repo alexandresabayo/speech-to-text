@@ -6,12 +6,15 @@ export
 BACKEND_PORT ?= 8000
 FRONTEND_PORT ?= 5173
 
-.PHONY: install dev-backend dev-frontend dev test clean
+.PHONY: install models dev-backend dev-frontend dev test clean
 
 install:
 	$(CONDA) && conda create -n stt python=3.12 -y
 	$(CONDA) && conda activate stt && cd backend && pip install -r requirements.txt
 	cd frontend && npm install
+
+models:
+	$(CONDA) && conda activate stt && python -m backend.download_models
 
 dev-backend:
 	$(CONDA) && conda activate stt && uvicorn backend.main:app --reload --port $(BACKEND_PORT)
