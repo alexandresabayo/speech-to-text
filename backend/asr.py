@@ -22,6 +22,9 @@ from backend.audio_io import load_audio
 # Paragraph assembly
 from backend.paragraph_assembler import assemble_paragraphs  # noqa: F401
 
+# Model IDs
+from backend.model_registry import ASR_MODEL_DEFAULT
+
 
 class ChunkProcessingError(RuntimeError):
     """Exception raised when chunk processing fails, containing partial transcript."""
@@ -48,7 +51,7 @@ if "torchcodec" not in sys.modules:
     sys.modules["torchcodec.decoders"] = decoders
 
 # Default model — can be overridden per-call via the model_id argument
-ASR_MODEL_ID = "openai/whisper-large-v3-turbo"
+ASR_MODEL_ID = ASR_MODEL_DEFAULT
 
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 

@@ -10,7 +10,7 @@ Upload audio and get accurate transcripts with speaker labels. Powered by Whispe
 
 * Upload WAV, FLAC, OGG, MP3, or M4A files with live progress updates over SSE
 * Speaker diarization with configurable speaker count
-* Choose between Whisper Large V2, Large V3, or Turbo
+* Choose between Whisper Large V3 or Turbo
 * Export transcripts as JSON, SRT, or plain text
 
 ### Requirements

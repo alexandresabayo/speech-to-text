@@ -34,6 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from backend.model_registry import ASR_MODELS_DOWNLOADABLE
 from backend.models import JobConfiguration, Paragraph, Transcript
 from backend.pipeline import PipelineJob, ProgressReporter, TranscriptionPipeline
 
@@ -41,11 +42,10 @@ from backend.pipeline import PipelineJob, ProgressReporter, TranscriptionPipelin
 
 ALLOWED_EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
 
-ALLOWED_MODELS = {
-    "openai/whisper-large-v3-turbo",
-    "openai/whisper-large-v3",
-    "openai/whisper-large-v2",
-}
+# Derived from the registry so the API never accepts a model the frontend
+# can't select. openai/whisper-large-v2 was previously listed here but had
+# no corresponding option in SettingsPanel.vue — dropped.
+ALLOWED_MODELS = set(ASR_MODELS_DOWNLOADABLE)
 
 AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 

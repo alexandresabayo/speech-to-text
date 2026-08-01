@@ -17,8 +17,7 @@ from typing import Any
 import torch
 
 from backend.audio_io import load_audio
-
-DIARIZATION_MODEL_ID = "pyannote/speaker-diarization-3.1"
+from backend.model_registry import DIARIZATION_MODEL_ID
 
 
 def build_diarization_pipeline() -> Any:
