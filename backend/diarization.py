@@ -1,9 +1,9 @@
 """Speaker diarization module using pyannote.
 
-Uses pyannote/speaker-diarization-3.1 model (ADR-0007) to detect
-speaker segments in audio files.
+Uses pyannote/speaker-diarization-3.1 model to detect speaker segments in 
+audio files.
 
-Per ADR-0010: Pipeline is created fresh for each diarization and explicitly
+Pipeline is created fresh for each diarization and explicitly
 unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
 encapsulated in backend.gpu_pipeline.managed_diarization_pipeline — this module no
 longer contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache()
@@ -26,7 +26,7 @@ def build_diarization_pipeline() -> Any:
     (respects HF_HOME if set on the machine, otherwise ~/.cache/huggingface).
     Requires GPU — raises RuntimeError if CUDA is not available.
 
-    Per ADR-0010, pipeline is NOT cached.  Use managed_diarization_pipeline() to
+    Pipeline is NOT cached.  Use managed_diarization_pipeline() to
     ensure it is unloaded after use.
 
     Returns:
@@ -78,7 +78,7 @@ def diarize(
 ) -> "Transcript":
     """Run speaker diarization on audio file.
 
-    Per ADR-0010: pipeline lifecycle is managed by managed_diarization_pipeline —
+    Pipeline lifecycle is managed by managed_diarization_pipeline —
     created fresh if not provided, unloaded when done.
 
     Args:

@@ -6,14 +6,6 @@ Separating orchestration logic from main.py means:
     (no GPU, no HTTP server, no queue required).
   - main.py's upload() handler only knows about HTTP concerns.
   - The untyped SSE dict protocol is replaced by a typed Protocol.
-
-Usage in tests::
-
-    recorder = RecordingProgressReporter()
-    pipeline = TranscriptionPipeline()
-    pipeline.run(fake_job, recorder)
-    assert recorder.done_called
-    assert recorder.step_labels == ["Speaker detection", "Automatic Speech Recognition", "Assembling transcript"]
 """
 
 import time

@@ -1,30 +1,4 @@
-"""gpu_pipeline - Context managers for GPU pipeline lifecycle management.
-
-Replaces the three-site copy of the acquire/release pattern that previously
-lived verbatim in transcribe_with_diarization(), asr_only(), and diarize():
-
-    pipeline_owned = False
-    if pipeline is None:
-        pipeline = build_*()
-        pipeline_owned = True
-    try:
-        ...
-    finally:
-        if pipeline_owned and pipeline is not None:
-            del pipeline
-            gc.collect()
-            torch.cuda.empty_cache()
-
-Both context managers accept an ``existing`` keyword argument: if supplied, the
-caller owns the lifecycle and we yield as-is with no cleanup.  This preserves
-the optional ``pipeline`` parameter in the public API of asr_only() and diarize()
-without any behaviour change for callers that pass one in.
-
-Testability improvement: inject ``existing=<mock>`` in tests to skip GPU
-allocation entirely and assert that __exit__ was NOT called (i.e. mock
-lifecycle was left to the caller), or omit it to verify cleanup occurs even
-when an exception propagates out of the with-block.
-"""
+"""gpu_pipeline - Context managers for GPU pipeline lifecycle management."""
 
 import gc
 from contextlib import contextmanager

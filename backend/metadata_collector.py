@@ -1,24 +1,4 @@
 """MetadataCollector - Assembles the metadata dict for a completed pipeline run.
-
-Previously the module existed but was never called: pipeline.py built the same
-dict inline with raw torch.cuda probing scattered through TranscriptionPipeline.run().
-The interface mismatch (old signature took a pre-computed processing_stats dict
-while pipeline.py computed GPU stats separately) meant the two never connected.
-
-New interface: accept the job identifiers and the two timing values that pipeline.py
-already has at the point it builds metadata.  GPU probing moves inside, making
-TranscriptionPipeline.run() a one-liner:
-
-    metadata = MetadataCollector().collect(
-        original_filename=job.original_filename,
-        asr_model=job.config.asr_model,
-        duration_s=duration_s,
-        processing_time=processing_time,
-    )
-
-Testability improvement: GPU probing is now injectable.  Override or subclass
-MetadataCollector in tests to return a fixed dict; TranscriptionPipeline tests
-run without a GPU and without monkey-patching torch globally.
 """
 
 import torch

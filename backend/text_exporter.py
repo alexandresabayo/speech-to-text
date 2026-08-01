@@ -6,11 +6,6 @@ Output format matches prototype/transcribe_wav.py exactly:
 - Transcript content (speaker paragraphs)
 - Separator line (70 equals signs)
 - Metadata footer (peak VRAM)
-
-Previously TextExporter accepted pre-rendered paragraphs as a string,
-meaning its caller had to do real work before calling it. Now it accepts
-an ExportRequest and renders paragraphs internally, consistent with the
-other sub-exporters.
 """
 
 from backend.models import ExportRequest

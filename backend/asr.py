@@ -3,7 +3,7 @@
 Uses Whisper models from Hugging Face via transformers pipeline.
 Models are loaded from local cache directory.
 
-Per ADR-0010: Pipeline is created fresh for each transcription and explicitly
+Pipeline is created fresh for each transcription and explicitly
 unloaded afterwards to free GPU memory.  The acquire/release lifecycle is now
 encapsulated in backend.gpu_pipeline.managed_asr_pipeline — this module no longer
 contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache() calls.
@@ -63,7 +63,7 @@ def build_pipeline(model_id: str = ASR_MODEL_ID) -> Any:
     HF_HOME if set on the machine, otherwise ~/.cache/huggingface).
     Requires GPU — raises RuntimeError if CUDA is not available.
 
-    Per ADR-0010, pipeline is NOT cached.  Use managed_asr_pipeline() to
+    Pipeline is NOT cached.  Use managed_asr_pipeline() to
     ensure it is unloaded after use.
 
     Args:
@@ -129,7 +129,7 @@ def transcribe_with_diarization(
     The live request path (api/pipeline.py) calls diarize() and asr_only()
     separately rather than this combined function.
 
-    Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
+    Pipeline lifecycle is managed by managed_asr_pipeline —
     created fresh if not provided, unloaded when done.
     """
     from backend.models import JobConfiguration, Segment, Transcript
@@ -209,7 +209,7 @@ def asr_only(
 ) -> "Transcript":
     """Run ASR only with optional pre-computed diarization segments.
 
-    Per ADR-0010: pipeline lifecycle is managed by managed_asr_pipeline —
+    Pipeline lifecycle is managed by managed_asr_pipeline —
     created fresh if not provided, unloaded when done.  ChunkProcessingError
     is raised (and GPU memory is still freed) on per-chunk failures.
     """

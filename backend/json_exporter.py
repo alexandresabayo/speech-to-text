@@ -1,4 +1,4 @@
-"""JsonExporter - Produces canonical JSON per ADR-0003.
+"""JsonExporter - Produces canonical JSON.
 
 Output is a flat list of Segment objects with raw speaker IDs only.
 No metadata wrapper, no display names, no paragraphs.
@@ -10,13 +10,13 @@ from backend.models import ExportRequest
 
 
 class JsonExporter:
-    """Produces canonical JSON output per ADR-0003."""
+    """Produces canonical JSON output."""
 
     def export(self, request: ExportRequest) -> str:
         """Export transcript to canonical JSON format.
 
         display_names in the request are intentionally ignored — raw speaker
-        IDs are the canonical representation in JSON exports (ADR-0003).
+        IDs are the canonical representation in JSON exports.
 
         Args:
             request: ExportRequest containing the Transcript to export
