@@ -40,8 +40,8 @@ class TestDiarization:
         
         audio_path = Path("data/audio/test_multi_speaker.wav")
         
-        with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
+        with patch("backend.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
+             patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2)
         
         assert isinstance(result, Transcript)
@@ -67,8 +67,8 @@ class TestDiarization:
         
         audio_path = Path("data/audio/test_multi_speaker.wav")
         
-        with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
+        with patch("backend.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
+             patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2)
         
         # Should have segments from multiple speakers
@@ -93,8 +93,8 @@ class TestDiarization:
         
         audio_path = Path("data/audio/test_single_speaker.wav")
         
-        with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
-             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
+        with patch("backend.diarization.build_diarization_pipeline", return_value=mock_pipeline), \
+             patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=1)
         
         # All segments should be from the same speaker
@@ -114,8 +114,8 @@ class TestDiarization:
         audio_path = Path("data/audio/test.wav")
         
         # Call with provided pipeline
-        with patch("api.diarization.build_diarization_pipeline") as mock_build, \
-             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
+        with patch("backend.diarization.build_diarization_pipeline") as mock_build, \
+             patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
             result = diarize(audio_path, num_speakers=2, pipeline=mock_pipeline)
             
             # build_diarization_pipeline should NOT be called
@@ -138,10 +138,10 @@ class TestDiarization:
         audio_path = Path("data/audio/test.wav")
         
         # Mock gc.collect and torch.cuda.empty_cache at gpu_pipeline boundary
-        with patch("api.diarization.build_diarization_pipeline", return_value=mock_pipeline) as mock_build, \
-             patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)), \
-             patch("api.gpu_pipeline.gc.collect") as mock_gc, \
-             patch("api.gpu_pipeline.torch.cuda.empty_cache") as mock_cache:
+        with patch("backend.diarization.build_diarization_pipeline", return_value=mock_pipeline) as mock_build, \
+             patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)), \
+             patch("backend.gpu_pipeline.gc.collect") as mock_gc, \
+             patch("backend.gpu_pipeline.torch.cuda.empty_cache") as mock_cache:
             
             result = diarize(audio_path, num_speakers=2)
             
@@ -159,7 +159,7 @@ class TestDiarization:
         # Need to mock both pyannote import and GPU check
         # First mock pyannote so it doesn't fail on import
         with patch.dict("sys.modules", {"pyannote.audio": Mock(), "pyannote": Mock()}), \
-             patch("api.diarization.torch.cuda.is_available", return_value=False):
+             patch("backend.diarization.torch.cuda.is_available", return_value=False):
             with pytest.raises(RuntimeError, match="GPU/CUDA is required"):
                 build_diarization_pipeline()
 

@@ -53,9 +53,9 @@ class TestASRDiarizationIntegration:
         
         audio_path = Path("data/audio/test.wav")
         
-        with patch("api.asr.build_pipeline", return_value=mock_asr_pipeline), \
+        with patch("backend.asr.build_pipeline", return_value=mock_asr_pipeline), \
              patch("soundfile.read", return_value=(np.zeros(480000, dtype=np.float32), 16000)), \
-             patch("api.diarization.diarize") as mock_diarize:
+             patch("backend.diarization.diarize") as mock_diarize:
             # Mock diarize to return a Transcript directly
             from backend.models import Segment, Transcript
             mock_diarize.return_value = Transcript(segments=[
@@ -92,9 +92,9 @@ class TestASRDiarizationIntegration:
         
         audio_path = Path("data/audio/test.wav")
         
-        with patch("api.asr.build_pipeline", return_value=mock_asr_pipeline), \
+        with patch("backend.asr.build_pipeline", return_value=mock_asr_pipeline), \
              patch("soundfile.read", return_value=(np.zeros(80000, dtype=np.float32), 16000)), \
-             patch("api.diarization.diarize", side_effect=RuntimeError("GPU not available")):
+             patch("backend.diarization.diarize", side_effect=RuntimeError("GPU not available")):
             
             from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=2)
@@ -120,9 +120,9 @@ class TestASRDiarizationIntegration:
         
         audio_path = Path("data/audio/test.wav")
         
-        with patch("api.asr.build_pipeline", return_value=mock_asr_pipeline), \
+        with patch("backend.asr.build_pipeline", return_value=mock_asr_pipeline), \
              patch("soundfile.read", return_value=(np.zeros(320000, dtype=np.float32), 16000)), \
-             patch("api.diarization.diarize") as mock_diarize:
+             patch("backend.diarization.diarize") as mock_diarize:
             from backend.models import Segment, Transcript
             mock_diarize.return_value = Transcript(segments=[
                 Segment(start=0.0, end=10.0, text="", speaker="SPEAKER_00"),
@@ -150,9 +150,9 @@ class TestASRDiarizationIntegration:
         
         audio_path = Path("data/audio/test.wav")
         
-        with patch("api.asr.build_pipeline", return_value=mock_asr_pipeline), \
+        with patch("backend.asr.build_pipeline", return_value=mock_asr_pipeline), \
              patch("soundfile.read", return_value=(np.zeros(80000, dtype=np.float32), 16000)), \
-             patch("api.diarization.diarize") as mock_diarize:
+             patch("backend.diarization.diarize") as mock_diarize:
             
             from backend.models import JobConfiguration
             config = JobConfiguration(asr_model="test", language="english", num_speakers=1)

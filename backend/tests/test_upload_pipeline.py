@@ -28,14 +28,14 @@ def test_pipeline_emits_step_events():
     
     try:
         # Mock audio loading at boundary
-        with patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
-            with patch("api.audio_io.audio_duration", return_value=1.0):
-                with patch("api.diarization.diarize", return_value=Transcript(segments=[])):
-                    with patch("api.asr.asr_only", return_value=Transcript(segments=[
+        with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
+            with patch("backend.audio_io.audio_duration", return_value=1.0):
+                with patch("backend.diarization.diarize", return_value=Transcript(segments=[])):
+                    with patch("backend.asr.asr_only", return_value=Transcript(segments=[
                         Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")
                     ])):
-                        with patch("api.paragraph_assembler.assemble_paragraphs", return_value=[]):
-                            with patch("api.metadata_collector.MetadataCollector") as mock_metadata:
+                        with patch("backend.paragraph_assembler.assemble_paragraphs", return_value=[]):
+                            with patch("backend.metadata_collector.MetadataCollector") as mock_metadata:
                                 mock_metadata.return_value.collect.return_value = {
                                     "filename": "test.wav",
                                     "model": "test-model",
@@ -85,14 +85,14 @@ def test_pipeline_done_event_includes_metadata():
         tmp_path = tmp.name
     
     try:
-        with patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
-            with patch("api.audio_io.audio_duration", return_value=1.0):
-                with patch("api.diarization.diarize", return_value=Transcript(segments=[])):
-                    with patch("api.asr.asr_only", return_value=Transcript(segments=[
+        with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
+            with patch("backend.audio_io.audio_duration", return_value=1.0):
+                with patch("backend.diarization.diarize", return_value=Transcript(segments=[])):
+                    with patch("backend.asr.asr_only", return_value=Transcript(segments=[
                         Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")
                     ])):
-                        with patch("api.paragraph_assembler.assemble_paragraphs", return_value=[]):
-                            with patch("api.metadata_collector.MetadataCollector") as mock_metadata:
+                        with patch("backend.paragraph_assembler.assemble_paragraphs", return_value=[]):
+                            with patch("backend.metadata_collector.MetadataCollector") as mock_metadata:
                                 mock_metadata.return_value.collect.return_value = {
                                     "filename": "meeting.wav",
                                     "model": "openai/whisper-large-v3-turbo",
@@ -136,14 +136,14 @@ def test_pipeline_multi_speaker_step_labels():
         tmp_path = tmp.name
     
     try:
-        with patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
-            with patch("api.audio_io.audio_duration", return_value=1.0):
-                with patch("api.diarization.diarize", return_value=Transcript(segments=[])):
-                    with patch("api.asr.asr_only", return_value=Transcript(segments=[
+        with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 44100)):
+            with patch("backend.audio_io.audio_duration", return_value=1.0):
+                with patch("backend.diarization.diarize", return_value=Transcript(segments=[])):
+                    with patch("backend.asr.asr_only", return_value=Transcript(segments=[
                         Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")
                     ])):
-                        with patch("api.paragraph_assembler.assemble_paragraphs", return_value=[]):
-                            with patch("api.metadata_collector.MetadataCollector") as mock_metadata:
+                        with patch("backend.paragraph_assembler.assemble_paragraphs", return_value=[]):
+                            with patch("backend.metadata_collector.MetadataCollector") as mock_metadata:
                                 mock_metadata.return_value.collect.return_value = {
                                     "filename": "test.wav",
                                     "model": "test-model",
@@ -178,8 +178,8 @@ def test_pipeline_emits_chunk_events():
     
     try:
         # Mock 90 seconds of audio (3 chunks at 30s each)
-        with patch("api.audio_io.sf.read", return_value=(np.zeros(44100 * 90, dtype=np.float32), 44100)):
-            with patch("api.audio_io.audio_duration", return_value=90.0):
+        with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100 * 90, dtype=np.float32), 44100)):
+            with patch("backend.audio_io.audio_duration", return_value=90.0):
                 
                 # Mock asr_only to call the chunk callback
                 def mock_asr_only(*args, **kwargs):
@@ -190,10 +190,10 @@ def test_pipeline_emits_chunk_events():
                             chunk_callback(i, 3, i * 30.0, 90.0)
                     return Transcript(segments=[Segment(start=0.0, end=1.0, text="test", speaker="SPEAKER_00")])
                 
-                with patch("api.diarization.diarize", return_value=Transcript(segments=[])):
-                    with patch("api.asr.asr_only", side_effect=mock_asr_only):
-                        with patch("api.paragraph_assembler.assemble_paragraphs", return_value=[]):
-                            with patch("api.metadata_collector.MetadataCollector") as mock_metadata:
+                with patch("backend.diarization.diarize", return_value=Transcript(segments=[])):
+                    with patch("backend.asr.asr_only", side_effect=mock_asr_only):
+                        with patch("backend.paragraph_assembler.assemble_paragraphs", return_value=[]):
+                            with patch("backend.metadata_collector.MetadataCollector") as mock_metadata:
                                 mock_metadata.return_value.collect.return_value = {
                                     "filename": "test.wav",
                                     "model": "test-model",
@@ -244,9 +244,9 @@ def test_pipeline_chunk_failure_emits_error_with_partial():
         tmp_path = tmp.name
     
     try:
-        with patch("api.audio_io.sf.read", return_value=(np.zeros(44100 * 60, dtype=np.float32), 44100)):
-            with patch("api.audio_io.audio_duration", return_value=60.0):
-                with patch("api.diarization.diarize", return_value=Transcript(segments=[])):
+        with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100 * 60, dtype=np.float32), 44100)):
+            with patch("backend.audio_io.audio_duration", return_value=60.0):
+                with patch("backend.diarization.diarize", return_value=Transcript(segments=[])):
                     
                     # Mock asr_only to raise ChunkProcessingError after first chunk
                     def mock_asr_only(*args, **kwargs):
@@ -258,8 +258,8 @@ def test_pipeline_chunk_failure_emits_error_with_partial():
                         partial = Transcript(segments=[Segment(start=0.0, end=1.0, text="partial", speaker="SPEAKER_00")])
                         raise ChunkProcessingError("Chunk 1 failed", partial)
                     
-                    with patch("api.asr.asr_only", side_effect=mock_asr_only):
-                        with patch("api.paragraph_assembler.assemble_paragraphs", return_value=[]):
+                    with patch("backend.asr.asr_only", side_effect=mock_asr_only):
+                        with patch("backend.paragraph_assembler.assemble_paragraphs", return_value=[]):
                             job = PipelineJob(
                                 job_id="test-job-005",
                                 audio_path=Path(tmp_path),

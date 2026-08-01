@@ -31,7 +31,7 @@ def test_transcribe_with_mock_pipeline():
     }
     
     # Mock audio loading at the boundary (soundfile)
-    with patch("api.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
+    with patch("backend.audio_io.sf.read", return_value=(np.zeros(44100, dtype=np.float32), 16000)):
         # Use managed_asr_pipeline with existing mock to inject pipeline
         with managed_asr_pipeline(model_id="test-model", existing=mock_pipeline):
             config = JobConfiguration(asr_model="test-model", language="english", num_speakers=1)
@@ -64,9 +64,9 @@ def test_transcribe_uses_default_pipeline_when_none_provided():
         "chunks": [{"text": "Test", "timestamp": (0.0, 1.0)}]
     }
     
-    with patch("api.asr.build_pipeline", return_value=mock_pipeline), \
-         patch("api.audio_io.sf.read", return_value=(np.zeros(16000, dtype=np.float32), 16000)), \
-         patch("api.gpu_pipeline.managed_asr_pipeline") as mock_managed:
+    with patch("backend.asr.build_pipeline", return_value=mock_pipeline), \
+         patch("backend.audio_io.sf.read", return_value=(np.zeros(16000, dtype=np.float32), 16000)), \
+         patch("backend.gpu_pipeline.managed_asr_pipeline") as mock_managed:
         
         # Setup the context manager to yield our mock
         mock_managed.return_value.__enter__ = MagicMock(return_value=mock_pipeline)
@@ -99,7 +99,7 @@ def test_asr_only_with_mock_pipeline():
         ]
     }
     
-    with patch("api.audio_io.sf.read", return_value=(np.zeros(32000, dtype=np.float32), 16000)):
+    with patch("backend.audio_io.sf.read", return_value=(np.zeros(32000, dtype=np.float32), 16000)):
         with managed_asr_pipeline(model_id="test-model", existing=mock_pipeline):
             config = JobConfiguration(asr_model="test-model", language="english", num_speakers=1)
             result = asr_only("/fake/path.wav", config=config, pipeline=mock_pipeline)

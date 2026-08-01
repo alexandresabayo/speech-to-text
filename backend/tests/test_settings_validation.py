@@ -60,7 +60,7 @@ def test_upload_accepts_valid_settings():
     
     client = TestClient(app)
     
-    with patch("api.main._validate_audio_file", return_value=True):
+    with patch("backend.main._validate_audio_file", return_value=True):
         response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")},

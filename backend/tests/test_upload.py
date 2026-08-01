@@ -16,7 +16,7 @@ def test_upload_sse_returns_event_stream():
     client = TestClient(app)
     
     # Mock _validate_audio_file to avoid real file validation
-    with patch("api.main._validate_audio_file", return_value=True):
+    with patch("backend.main._validate_audio_file", return_value=True):
         response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")}
@@ -63,7 +63,7 @@ def test_upload_sse_returns_event_stream_content_type():
     
     client = TestClient(app)
     
-    with patch("api.main._validate_audio_file", return_value=True):
+    with patch("backend.main._validate_audio_file", return_value=True):
         response = client.post(
             "/api/upload",
             files={"file": ("test.wav", b"fake-wav-data", "audio/wav")},
