@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import AsyncGenerator
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 import warnings
 warnings.filterwarnings("ignore")
@@ -165,15 +165,23 @@ def health(full: bool = False):
     try:
         import torch
         if not torch.cuda.is_available():
-            return {"status": "error", "detail": "GPU/CUDA not available"}, 500
+            return JSONResponse(
+                status_code=500,
+                content={"status": "error", "detail": "GPU/CUDA not available"},
+            )
 
         if full:
-            from backend.asr import build_pipeline
-            build_pipeline()
+            from backend.asr import ASR_MODEL_ID
+            from backend.gpu_pipeline import managed_asr_pipeline
+            with managed_asr_pipeline(ASR_MODEL_ID):
+                pass
 
         return {"status": "ok"}
     except Exception as e:
-        return {"status": "error", "detail": str(e)}, 500
+        return JSONResponse(
+            status_code=500,
+            content={"status": "error", "detail": str(e)},
+        )
 
 
 @app.post("/api/upload")
