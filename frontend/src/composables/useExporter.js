@@ -1,7 +1,7 @@
 /**
  * useExporter — composable for transcript export logic.
  *
- * TXT and SRT output must match api/text_exporter.py and api/srt_exporter.py
+ * TXT and SRT output must match backend/text_exporter.py and backend/srt_exporter.py
  * exactly (duration units, SRT millisecond rollover) — see inline notes.
  *
  * All inputs are Vue refs (or computed refs) for reactivity without
@@ -13,7 +13,7 @@ const _SEPARATOR = '='.repeat(70)
 /**
  * Format seconds as HH:MM:SS,mmm (SRT spec).
  *
- * Matches the rollover logic in api/srt_exporter.py:
+ * Matches the rollover logic in backend/srt_exporter.py:
  *   if ms >= 1000 → carry into seconds
  *   if seconds >= 60 → carry into minutes
  *   if minutes >= 60 → carry into hours
@@ -63,7 +63,7 @@ export function useExporter({ transcript, speakerRegistry, metadata, paragraphs 
 
   function _exportJson() {
     // Raw speaker IDs only, no display-name substitution — must match
-    // api/json_exporter.py's canonical JSON contract (ADR-0003).
+    // backend/json_exporter.py's canonical JSON contract.
     const segments = transcript?.value?.segments ?? []
     return JSON.stringify(segments, null, 2)
   }

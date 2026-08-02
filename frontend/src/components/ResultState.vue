@@ -36,7 +36,7 @@ const paragraphData = computed(() => {
       .filter(line => line.trim())
       .map(line => {
         // Parses backend pre-rendered paragraph lines, e.g. "[12.34] SPEAKER_00: hello"
-        // — format defined by Paragraph.render_for_display() in api/models.py.
+        // — format defined by Paragraph.render_for_display() in backend/models.py.
         const match = line.match(/^\[([\d.]+)\]\s*([A-Z0-9_]+):\s*(.+)$/)
         if (match) {
           return { speaker: match[2], text: match[3], timestamp: parseFloat(match[1]) }

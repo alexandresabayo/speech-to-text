@@ -1,4 +1,4 @@
-"""Tests for domain models in api/models.py."""
+"""Tests for domain models in backend/models.py."""
 
 import pytest
 from pathlib import Path

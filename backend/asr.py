@@ -126,7 +126,7 @@ def transcribe_with_diarization(
     """Transcribe audio file with diarization and return Transcript domain model.
 
     Note: This is a standalone entry point for combined diarization+ASR.
-    The live request path (api/pipeline.py) calls diarize() and asr_only()
+    The live request path (backend/pipeline.py) calls diarize() and asr_only()
     separately rather than this combined function.
 
     Pipeline lifecycle is managed by managed_asr_pipeline —
