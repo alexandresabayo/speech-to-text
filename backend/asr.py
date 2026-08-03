@@ -9,7 +9,6 @@ encapsulated in backend.gpu_pipeline.managed_asr_pipeline — this module no lon
 contains the pipeline_owned flag or the gc.collect() / cuda.empty_cache() calls.
 """
 
-import os
 from pathlib import Path
 from typing import Any, Optional, Callable
 
@@ -52,8 +51,6 @@ if "torchcodec" not in sys.modules:
 
 # Default model — can be overridden per-call via the model_id argument
 ASR_MODEL_ID = ASR_MODEL_DEFAULT
-
-AUDIO_DIR = os.environ.get("AUDIO_DIR", "data/audio")
 
 
 def build_pipeline(model_id: str = ASR_MODEL_ID) -> Any:
