@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { formatModelName } from '../utils/format'
 
 const props = defineProps({
   currentStep: { type: Number, default: null },
@@ -69,16 +70,6 @@ const chunkDisplay = computed(() => {
   const displayCurrent = props.currentChunk + 1
   return `chunk ${displayCurrent} / ${props.totalChunks} · ${formatTime(props.chunkElapsed)} / ${formatTime(props.chunkDuration)}`
 })
-
-// Format model name for display (reused from Sidebar.vue logic)
-function formatModelName(model) {
-  if (!model) return 'N/A'
-  const base = model.split('/').pop()
-  const spaced = base.replace(/-/g, ' ')
-  return spaced.split(' ').map(word =>
-    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-  ).join(' ')
-}
 
 function formatLanguage(lang) {
   if (!lang) return 'N/A'

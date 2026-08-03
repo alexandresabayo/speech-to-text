@@ -1,6 +1,7 @@
 <script setup>
 import { ref, inject, watch } from 'vue'
 import SpeakerLabel from './SpeakerLabel.vue'
+import { formatDuration, formatNumber, formatModelName } from '../utils/format'
 
 const props = defineProps({
   metadata: { type: Object, default: null },
@@ -22,28 +23,6 @@ watch(() => props.modelValue, (newVal) => {
 })
 
 const speakerRegistry = inject('speakerRegistry', null)
-
-function formatDuration(seconds) {
-  if (seconds === null || seconds === undefined) return 'N/A'
-  const mins = Math.floor(seconds / 60)
-  const secs = Math.floor(seconds % 60)
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
-function formatNumber(value, decimals = 1) {
-  if (value === null || value === undefined) return 'N/A'
-  return value.toFixed(decimals)
-}
-
-// Duplicated in ProcessingState.vue — keep in sync
-function formatModelName(model) {
-  if (!model) return 'N/A'
-  const base = model.split('/').pop()
-  const spaced = base.replace(/-/g, ' ')
-  return spaced.split(' ').map(word =>
-    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-  ).join(' ')
-}
 
 function getSpeakerIdsInOrder() {
   if (!speakerRegistry?.value || !props.transcript?.segments) return []
