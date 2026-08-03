@@ -103,11 +103,19 @@ export function useExporter({ transcript, speakerRegistry, metadata, paragraphs 
     ].join('\n')
 
     // Apply display names to the paragraph string produced by the backend.
+    // Anchored to the start of each "[timestamp] SPEAKER_ID:" line (the
+    // format produced by Paragraph.render_for_display in backend/models.py)
+    // so this only ever rewrites the speaker-id prefix. The previous
+    // unanchored /([A-Z0-9_]+):/g pattern matched anywhere in the string,
+    // so any uppercase-word-followed-by-colon inside the transcribed
+    // speech itself (e.g. "OK: let's move on", or a paragraph quoting
+    // another speaker's raw id mid-sentence) was also treated as a
+    // speaker id and silently rewritten.
     let content = paragraphs?.value ?? ''
     if (speakerRegistry?.value && content) {
       content = content.replace(
-        /([A-Z0-9_]+):/g,
-        (_, speakerId) => `${_displayName(speakerId)}:`,
+        /^(\[[\d.]+\]\s*)([A-Z0-9_]+):/gm,
+        (_, prefix, speakerId) => `${prefix}${_displayName(speakerId)}:`,
       )
     }
 
